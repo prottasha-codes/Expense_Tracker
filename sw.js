@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prottasha-expense-pages-finance-21-standard23';
+const CACHE_NAME = 'prottasha-expense-pages-finance-21-standard24';
 const APP_SHELL = [
   './',
   './index.html', './classic.html', './js/home.js','./js/gemini.js','./js/device-store.js','./js/ledger.js','./js/cloud-store.js', './js/firebase.js', './js/config.js', './js/understand.js', './home.css',
