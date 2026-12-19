@@ -1,7 +1,7 @@
 const DB_NAME = 'prottasha_expense_tracker_pages_v1';
 const DB_VERSION = 1;
 
-function openOfflineDb() {
+export function openOfflineDb() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {

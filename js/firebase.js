@@ -35,17 +35,13 @@ export function change(uid,kind,id,value){
   const ref=doc(root(uid),kind,id);
   return value?setDoc(ref,value):deleteDoc(ref);
 }
-import {writeBatch,onSnapshot} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-export async function commit(uid,rows,remove){
- const ref=root(uid),batch=writeBatch(db);
- for(const id of remove)if(!rows.some(r=>r.id===id))batch.delete(doc(ref,'transactions',id));
- for(const item of rows)batch.set(doc(ref,'transactions',item.id),item);
- await batch.commit();
-}
+import {onSnapshot} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import {cloudStore} from './cloud-store.js'
+export const {commit,saveBudget,savePlan}=cloudStore(root,doc,fn=>runTransaction(db,fn))
 export function watch(uid,receive,error){
  const ref=root(uid);
- const subscriptions=[onSnapshot(ref,s=>{if(s.exists()&&!s.metadata.hasPendingWrites)receive('profile',s.data())},error)];
- for(const kind of ['categories','transactions'])subscriptions.push(onSnapshot(collection(ref,kind),s=>{
+ const subscriptions=[onSnapshot(ref,{includeMetadataChanges:true},s=>{if(s.exists()&&!s.metadata.hasPendingWrites)receive('profile',s.data())},error)];
+ for(const kind of ['categories','transactions'])subscriptions.push(onSnapshot(collection(ref,kind),{includeMetadataChanges:true},s=>{
  if(!s.metadata.hasPendingWrites)receive(kind,s.docs.map(d=>({...d.data(),id:d.id})).sort(sortRows))
  },error));
  return ()=>subscriptions.forEach(stop=>stop());

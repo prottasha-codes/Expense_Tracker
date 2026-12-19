@@ -1,7 +1,7 @@
-const CACHE_NAME = 'prottasha-expense-pages-v5';
+const CACHE_NAME = 'prottasha-expense-pages-v6';
 const APP_SHELL = [
   './',
-  './index.html', './classic.html', './js/home.js', './js/firebase.js', './js/config.js', './js/understand.js', './home.css',
+  './index.html', './classic.html', './js/home.js','./js/device-store.js','./js/ledger.js','./js/cloud-store.js', './js/firebase.js', './js/config.js', './js/understand.js', './home.css',
   './styles.css',
   './manifest.webmanifest',
   './js/idb.js',

@@ -1,6 +1,7 @@
-import {batch} from './idb.js'
-import {startLocalOnlySession,loadUserData,updateProfile,updateCategoryBudget} from './api.js'
-import {getMeta,setMeta} from './idb.js'
+import * as device from './device-store.js'
+import {minor,prepareEntry,budgetChanges,sum,wallet,wallets,balance as walletBalance,getDashboard,getSpendingSummary} from './ledger.js'
+import {startLocalOnlySession,loadUserData} from './api.js'
+import {getMeta} from './idb.js'
 import {parse,predict,norm} from './understand.js'
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
@@ -54,8 +55,7 @@ $('account').onclick=async()=>{
 user=await startLocalOnlySession();uid=user.id
 let cats,tx,plan=await getMeta('plan:'+uid)||{opening:{},goals:[],regular:[]},page='Overview',filter='',timer,undo,viewMonth=month
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:user.currency||'BDT',maximumFractionDigits:2,minimumFractionDigits:0}).format(n).replace('BDT','৳').replace(/\s/g,'')
-const sum=(list,type='expense')=>list.reduce((n,t)=>n+(t.type===type?Math.round(t.amount*100):0),0)/100
-const net=a=>sum(a,'income')-sum(a),byMonth=m=>tx.filter(t=>t.date.startsWith(m)),wallets=['Cash','bKash','Nagad','Bank'],category=id=>cats.find(c=>c.id===id),wallet=t=>t.wallet||'Unassigned'
+const byMonth=m=>tx.filter(t=>t.date.startsWith(m)),category=id=>cats.find(c=>c.id===id)
 const group=(list,key)=>{let map=new Map;for(let t of list){const k=key(t);if(!map.has(k))map.set(k,[]);map.get(k).push(t)}return [...map]}
 const ranked=a=>group(a.filter(t=>t.type==='expense'),t=>category(t.category_id)?.name||t.category_name||'Other').map(([k,v])=>[k,sum(v),v]).sort((a,b)=>b[1]-a[1])
 const btn=(a,label,v='',css='')=>`<button type="button" class="${css}" data-a="${a}" data-v="${esc(v)}">${label}</button>`
@@ -65,7 +65,7 @@ const field=(label,name,value='',type='text',extra='')=>`<label>${esc(label)}<in
 function toast(msg,restore){clearTimeout(timer);undo=restore;$('toast').hidden=false;$('toast').innerHTML=esc(msg)+(restore?btn('undo','↶ Undo'):'');timer=setTimeout(()=>$('toast').hidden=true,9000)}
 function modal(title,content,submit,label='Save'){
  $('modal').innerHTML=`<div class="row"><h2>${esc(title)}</h2><button style="flex:none" data-a="close">✕</button></div><form id="edit">${content}<div class="row">${btn('close','Cancel')}${submit?`<button class="green">${label}</button>`:''}</div><p id="err" role="alert"></p></form>`
- $('edit').onsubmit=async e=>{e.preventDefault();if(!submit)return;const b=e.submitter;if(b)b.disabled=true;try{guard();await submit(new FormData(e.target));$('modal').close();await reload()}catch(error){$('err').textContent=error.message}finally{if(b)b.disabled=false}}
+ $('edit').onsubmit=async e=>{e.preventDefault();if(!submit||e.target.dataset.busy)return;e.target.dataset.busy='1';const b=e.submitter;if(b)b.disabled=true;try{guard();await submit(new FormData(e.target));$('modal').close();await reload()}catch(error){$('err').textContent=error.message}finally{delete e.target.dataset.busy;if(b)b.disabled=false}}
  $('edit').addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true);$('modal').showModal();$('modal').scrollTop=0
 }
 async function reload(){const data=remote||await loadUserData(uid);cats=data.categories;tx=data.transactions;render()}
@@ -79,12 +79,12 @@ function chart(a){
  return card(`<h2>Spending breakdown</h2><div class="row"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--soft)" stroke-width="16"/>${rings}</svg><div class="center"><small>Spent</small><b>${money(total)}</b></div></div><div class="legend">${rows.map(([n,v,items],i)=>btn('cat',`<div class="dot" style="background:${colors[i%10]}"></div><span>${esc(category(items[0].category_id)?.icon)} ${esc(n.split(' &')[0])}</span><b>${Math.round(v/total*100)}%</b>`,n,'row line')).join('')||'<h2>Where does it go?</h2><small>Add a purchase to see your categories here.</small><br>'+btn('example','Try an example ↗')}</div></div>`)
 }
 function budget(){
- const a=byMonth(month),cap=+user.overallBudget,spent=sum(a)
- return `<h2>${row('Monthly budget',btn('budget',cap?'Edit':'Set budget ↗'))}</h2>`+(cap?row(money(Math.abs(cap-spent))+(cap>=spent?' left':' over'),money(cap))+bar(spent,cap):'<small>Set a spending limit for the month.</small>')+cats.filter(c=>c.type==='expense'&&c.monthly_budget).map(c=>{let n=sum(a.filter(t=>t.category_id===c.id)),p=Math.round(100*n/c.monthly_budget);return n&& (page==='Plan'||p>=80)?`<p>${row(esc(c.icon+' '+c.name),p+'% '+(p>=100?' · Limit reached':p>=80?' · Near limit':''))}${bar(n,c.monthly_budget)}</p>`:''}).join('')
+ const a=byMonth(month),cap=+user.overallBudget,{spent,remaining}=getSpendingSummary(a,cap)
+ return `<h2>${row('Monthly budget',btn('budget',cap?'Edit':'Set budget ↗'))}</h2>`+(cap?row(money(Math.abs(remaining))+(cap>=spent?' left':' over'),money(cap))+bar(spent,cap):'<small>Set a spending limit for the month.</small>')+cats.filter(c=>c.type==='expense'&&c.monthly_budget).map(c=>{let n=sum(a.filter(t=>t.category_id===c.id)),p=Math.round(100*n/c.monthly_budget);return n&& (page==='Plan'||p>=80)?`<p>${row(esc(c.icon+' '+c.name),p+'% '+(p>=100?' · Limit reached':p>=80?' · Near limit':''))}${bar(n,c.monthly_budget)}</p>`:''}).join('')
 }
 function goals(){return `<h2>${row('Savings goals',btn('goal','＋ Goal'))}</h2>`+(plan.goals.map((g,i)=>btn('goal',row(esc(g.name),money(g.saved)+' / '+money(g.target))+bar(g.saved,g.target)+'<small>'+money(Math.max(0,g.target-g.saved))+' to go</small>',i,'line')).join('')||'<small>Track a target, like a new laptop.</small>')}
 function render(){
- const a=range(),m=byMonth(month),last=byMonth(prev),daily=range(0),walletList=[...wallets,...(tx.some(t=>!t.wallet)?['Unassigned']:[])],balance=net(tx)+Object.values(plan.opening).reduce((a,b)=>a+b,0)
+ const a=range(),m=byMonth(month),last=byMonth(prev),daily=range(0),walletList=[...wallets,...(tx.some(t=>!t.wallet)?['Unassigned']:[])],balance=getDashboard(tx,plan.opening,a).balance
  $('heading').textContent=page;$('account').title=cloud?'Sign out of '+cloud.email():'Sign in or create account';$('nav').innerHTML=['Overview','Timeline','Wallets','Plan','Trends'].map(p=>btn('page',p,p,page===p?'active':'')).join('')
  $('period').hidden=!['Overview','Timeline'].includes(page)
  $('chips').innerHTML=btn('example','＋ Lunch 200')+btn('ask','আজ কত খরচ করেছি?')+btn('ask','Top expense last week?')+btn('ask','Compare months')
@@ -97,7 +97,7 @@ function render(){
  const list=filter?tx.filter(t=>t.date===filter):a
  html=card(row(btn('calendar','▦ Calendar'),btn('csv','↓ CSV'))+(filter?btn('clear',filter+' ✕'):'')+timeline(list))
  }
- if(page==='Wallets')html=`<div class="grid">${walletList.map(w=>{const items=tx.filter(t=>wallet(t)===w);return card(row('<h2>'+w+'</h2>',w==='Unassigned'?'':btn('opening','Opening balance',w))+'<strong>'+money((plan.opening[w]||0)+net(items))+'</strong>'+timeline(items.slice(0,4))+btn('wallet','All entries →',w))}).join('')}</div>`
+ if(page==='Wallets')html=`<div class="grid">${walletList.map(w=>{const items=tx.filter(t=>wallet(t)===w);return card(row('<h2>'+w+'</h2>',w==='Unassigned'?'':btn('opening','Opening balance',w))+'<strong>'+money(walletBalance(items,plan.opening,w))+'</strong>'+timeline(items.slice(0,4))+btn('wallet','All entries →',w))}).join('')}</div>`
  if(page==='Plan'){
  const recurring=group(m.filter(t=>t.type==='expense'),t=>norm(t.title)+' · '+money(t.amount)).filter(([k])=>last.some(t=>t.type==='expense'&&norm(t.title)+' · '+money(t.amount)===k)).map(([k])=>k)
  html=`<div class="grid">${card(budget())}<div>${card(goals())}<br>${card('<h2>Monthly repeats</h2>'+([...new Set([...plan.regular,...recurring])].map(k=>row(esc(k),btn('repeat',plan.regular.includes(k)?'✓ Tracked':'Track monthly?',k))).join('')||'<small>Matching expenses in consecutive months appear here.</small>'))}</div></div>`
@@ -108,30 +108,36 @@ function render(){
  }
  $('view').innerHTML=html
 }
-async function change(rows,remove=[],allow=true){
- $('answer').textContent='';$('say').value='';const old=tx.filter(t=>[...remove,...rows.map(r=>r.id)].includes(t.id))
+let editing
+async function change(before,after,allow=true){
  guard()
+ const owner=uid
+ await (cloud||device).commit(owner,before,after)
+ if(owner!==uid)return
+ $('answer').textContent='';$('say').value=''
  if(cloud){
- await cloud.commit(uid,rows,remove)
- remote.transactions=[...remote.transactions.filter(t=>!remove.includes(t.id)&&!rows.some(r=>r.id===t.id)),...rows].sort(cloud.sortRows)
- }else await batch(rows,remove)
- await reload()
- if(allow){
- const expected=uid;
- toast(rows.length?'Saved · '+rows.length+' entries':'Entry removed',()=>{
- if(expected!==uid||rows.some(r=>tx.find(x=>x.id===r.id)?.updated_at!==r.updated_at))return toast('Entry has changed. Review it in Timeline.')
- return change(old,rows.map(t=>t.id),false)
- })
+   const ids=new Set([...before,...after].map(t=>t.id))
+   remote.transactions=[...remote.transactions.filter(t=>!ids.has(t.id)),...after].sort(cloud.sortRows)
  }
-}
-function review(items){
- modal(items[0]?.id?'Edit transaction':'Review before saving',items.map((t,i)=>`<details ${!t.category_id||!t.amount||!t.title||items.length===1?'open':''}><summary>${esc(t.title||'Description needed')} · ${esc(category(t.category_id)?.name||'Choose category')} · ${money(+t.amount||0)} ✎</summary><fieldset><legend>${i+1} ${!t.amount?'· How much?':!t.category_id?'· Choose a category':''}</legend><div class="row">${field('Description','title',t.title,'text','required maxlength="100"')}${field('Amount','amount',t.amount,'number','required')}</div><div class="row"><label>Category<select required name="cat"><option value="">Choose…</option>${cats.map(c=>opt(c.id,(c.type==='income'?'+ ':'− ')+c.name,t.category_id)).join('')}</select></label><label>Wallet<select name="wallet">${[...wallets,...(t.id&&!t.wallet?['Unassigned']:[])].map(w=>opt(w,w,t.id?wallet(t):t.wallet)).join('')}</select></label></div>${field('Date','date',t.date,'date','required')}${t.id?btn('delete','Delete entry',t.id):''}</fieldset></details>`).join(''),async f=>{
- const rows=items.map((t,i)=>{
- const val=k=>f.getAll(k)[i],cat=category(val('cat')),title=val('title').trim(),amount=+val('amount')
- if(!title||!(amount>0)||!Number.isSafeInteger(Math.round(amount*100)))throw Error('Check the title and enter a positive amount.')
- return {...t,id:t.id||crypto.randomUUID(),title,amount,user_id:uid,type:cat.type,category_id:cat.id,category_name:cat.name,wallet:val('wallet')==='Unassigned'?'':val('wallet'),date:val('date'),note:t.note||'',deleted:0,updated_at:new Date().toISOString()}
+ await reload()
+ if(allow)toast(after.length?'Saved · '+after.length+' entries':'Entry removed',async()=>{
+   if(owner!==uid)return
+   try{await change(after,before,false)}catch(e){toast(e.message)}
  })
- await change(rows)
+}
+function review(items,source='manual'){
+ const owner=uid
+ const operations=items.map(()=>({id:crypto.randomUUID(),at:new Date().toISOString()}))
+ editing=items.find(t=>t.id)
+
+ modal(items[0]?.id?'Edit transaction':'Review before saving',items.map((t,i)=>`<details ${!t.category_id||!t.amount||!t.title||items.length===1?'open':''}><summary>${esc(t.title||'Description needed')} · ${esc(category(t.category_id)?.name||'Choose category')} · ${money(+t.amount||0)} ✎</summary><fieldset><legend>${i+1} ${!t.amount?'· How much?':!t.category_id?'· Choose a category':''}</legend><div class="row">${field('Description','title',t.title,'text','required maxlength="100"')}${field('Amount','amount',t.amount,'number','required')}</div><div class="row"><label>Category<select required name="cat"><option value="">Choose…</option>${cats.map(c=>opt(c.id,(c.type==='income'?'+ ':'− ')+c.name,t.category_id)).join('')}</select></label><label>Wallet<select name="wallet">${[...wallets,...(t.id&&!t.wallet?['Unassigned']:[])].map(w=>opt(w,w,t.id?wallet(t):t.wallet)).join('')}</select></label></div>${field('Date','date',t.date,'date','required')}${t.id?btn('delete','Delete entry',t.id):''}</fieldset></details>`).join(''),async f=>{
+ if(owner!==uid)throw Error('Account changed. Reopen this entry.')
+ const rows=items.map((t,i)=>{
+   const val=k=>f.getAll(k)[i]
+   return prepareEntry(uid,{title:val('title'),amount:val('amount'),wallet:val('wallet'),date:val('date')},
+     category(val('cat')),t.id?t:null,operations[i],source)
+ })
+ await change(items.filter(t=>t.id),rows)
  },items.length>1?'Confirm all':'Confirm')
 }
 function ask(s){
@@ -152,24 +158,28 @@ function ask(s){
  const diff=amount(month)-amount(prev)
  return (c?.name||type)+' · '+money(amount(month))+' this month vs '+money(amount(prev))+' last month · '+money(Math.abs(diff))+(diff<0?' less':diff?' more':' change')
  }
- if(/balance|ব্যালেন্স/.test(s))return (w||'All wallets')+' · '+money(net(tx.filter(t=>!w||wallet(t)===w))+(w?plan.opening[w]||0:Object.values(plan.opening).reduce((a,b)=>a+b,0)))
+ if(/balance|ব্যালেন্স/.test(s))return (w||'All wallets')+' · '+money(walletBalance(tx,plan.opening,w))
  if(/top|most|বেশি|highest/.test(s))return period+' · '+(top?top[0]+' · '+money(top[1]):'No spending')
  if(!c&&!w&&!/খরচ|কত|spent|spend|income|expense|khoroch|খাবার|আয়|আয়/.test(s))return 'Try “Food this month?” or “আজ কত খরচ করেছি?”'
  return [period,w,c?.name||type,money(sum(list,c?.type||type)),list.filter(t=>t.type===(c?.type||type)).length+' entries'].filter(Boolean).join(' · ')+(!c&&!income?'\n'+ranked(list).slice(0,4).map(([k,n])=>k+' '+money(n)).join(' · '):'')
 }
-function submit(s){
+function submit(s,source='text'){
  const text=norm(s)
  if(/\?|কত|তুলনা|সবচেয়ে|সবচেয়ে|compare|balance|how much|where|top |koto|most |total |ব্যালেন্স/.test(text)){
  $('answer').innerHTML=esc(ask(text))+btn('dismiss','✕');return
  }
  const items=parse(s,cats,tx,today,day(-1))
- if(items.length)review(items)
+ if(items.length)review(items,source)
 }
 function calendar(){
  const d=new Date(viewMonth+'-01T12:00:00'),dates=Array.from({length:new Date(d.getFullYear(),d.getMonth()+1,0).getDate()},(_,i)=>viewMonth+'-'+String(i+1).padStart(2,'0')),values=dates.map(k=>sum(tx.filter(t=>t.date===k)))
  modal('Spending calendar',row(btn('shift','‹',-1)+viewMonth,btn('shift','›',1))+'<div class="cal">'+[...'SMTWTFS'].map(k=>'<b>'+k+'</b>').join('')+'<i></i>'.repeat(d.getDay())+dates.map((k,i)=>`<button type="button" data-a="date" data-v="${k}" style="background:rgba(19,169,121,${values[i]?0.1+0.48*values[i]/Math.max(...values):0})">${i+1}<small>${values[i]?money(values[i]):'·'}</small></button>`).join('')+'</div>')
 }
-const persist=()=>{guard();return cloud?cloud.update(uid,{plan}):setMeta('plan:'+uid,plan)}
+async function persist(before,next){
+ guard()
+ await (cloud||device).savePlan(uid,before,next)
+ plan=next
+}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b)return
  const {a,v}=b.dataset
@@ -190,32 +200,57 @@ document.addEventListener('click',async e=>{
  case 'wallet':modal(v,timeline(tx.filter(t=>wallet(t)===v)));break
  case 'edit':review([tx.find(t=>t.id===v)]);break
  case 'add':case 'income':review([{date:today,category_id:a==='income'?cats.find(c=>c.type==='income')?.id:''}]);break
- case 'delete':if(confirm('Delete this transaction?')){await change([],[v]);$('modal').close()}break
- case 'undo':$('toast').hidden=true;await undo?.();break
- case 'budget':modal('Monthly limits',field('Total budget','cap',user.overallBudget,'number')+cats.filter(c=>c.type==='expense').map(c=>field(c.name,c.id,c.monthly_budget,'number')).join(''),async f=>{
- guard()
- if(cloud){
- await cloud.update(uid,{overallBudget:+f.get('cap')})
- user.overallBudget=+f.get('cap')
- for(const c of cats.filter(c=>c.type==='expense'))if(+f.get(c.id)!==c.monthly_budget)await cloud.change(uid,'categories',c.id,{...c,monthly_budget:+f.get(c.id)})
- return
- }
- Object.assign(user,await updateProfile(uid,{overallBudget:+f.get('cap')}))
- for(const c of cats.filter(c=>c.type==='expense'))if(+f.get(c.id)!==c.monthly_budget)await updateCategoryBudget(uid,c,+f.get(c.id))
- });break
- case 'opening':modal(v,field('Opening balance','balance',plan.opening[v]||0,'number','required'),async f=>{plan.opening[v]=+f.get('balance');await persist()});break
+ case 'delete':if(editing?.id===v&&confirm('Delete this transaction?')){
+   try{await change([editing],[]);$('modal').close()}catch(e){$('err').textContent=e.message}
+ }break
+ case 'undo':clearTimeout(timer);$('toast').hidden=true;await undo?.();break
+ case 'budget':{const previous={...user},original=cats.slice();modal('Monthly limits',field('Total budget','cap',user.overallBudget,'number')+cats.filter(c=>c.type==='expense').map(c=>field(c.name,c.id,c.monthly_budget,'number')).join(''),async f=>{
+ const change=budgetChanges(previous,original,f)
+ await (cloud||device).saveBudget(uid,change)
+ if(change.cap!==change.was)user.overallBudget=change.cap
+ if(remote)remote.categories=remote.categories.map(c=>{
+  const patch=change.updates.find(p=>p.id===c.id)
+  return patch?{...c,monthly_budget:patch.amount}:c
+ })
+ });break}
+ case 'opening':{const before=plan;modal(v,field('Opening balance','balance',plan.opening[v]||0,'number','required'),async f=>{await persist(before,{...before,opening:{...before.opening,[v]:minor(f.get('balance'))/100}})});break}
  case 'goal':{
- let g=plan.goals[v]||{}
+ const before=plan,g=before.goals[v]||{}
  modal('Savings goal',field('Name','name',g.name,'text','required')+field('Target','target',g.target,'number','required')+field('Already saved','saved',g.saved||0,'number','required'),async f=>{
  if(+f.get('target')<=0)throw Error('Choose a positive target')
- plan.goals[v===''?plan.goals.length:+v]={name:f.get('name'),target:+f.get('target'),saved:+f.get('saved')};await persist()
+ const name=f.get('name').trim()
+ if(!name)throw Error('Name your goal.')
+ const goals=before.goals.slice()
+ goals[v===''?goals.length:+v]={...g,name,target:minor(f.get('target'))/100,saved:minor(f.get('saved'))/100}
+ await persist(before,{...before,goals})
  });break}
- case 'repeat':guard();plan.regular=plan.regular.includes(v)?plan.regular.filter(k=>k!==v):[...plan.regular,v];await persist();render();break
+ case 'repeat':try{
+ await persist(plan,{...plan,regular:plan.regular.includes(v)?plan.regular.filter(k=>k!==v):[...plan.regular,v]})
+ render()
+ }catch(e){toast(e.message)}break
  case 'calendar':calendar();break
  case 'shift':{const d=new Date(viewMonth+'-01T12:00:00');d.setMonth(d.getMonth()+Number(v));viewMonth=iso(d).slice(0,7);calendar();break}
  case 'date':filter=v;$('modal').close();render();break
  case 'clear':filter='';render();break
  case 'print':window.print();break
+ case 'backup':{
+ if(!uid||!tx||!cats||(!cloud&&sessionStorage.hishab==='cloud'))return toast('Wait for the wallet to load.')
+ if(!confirm('Download an unencrypted JSON copy of this wallet? Store it privately.'))return
+ try{
+   const data=cloud?await cloud.read(uid):await loadUserData(uid)
+   const p=cloud?data.profile:await getMeta('localDeviceUser')
+   if(!p||(!cloud&&p.id!==uid))throw Error('Refresh before exporting.')
+   const {name,currency,monthlySalary,overallBudget}=p
+   const backup={format:'hishab-v1',exportedAt:new Date().toISOString(),mode:cloud?'cloud':'device',
+     profile:{name,currency,monthlySalary,overallBudget},plan:cloud?p.plan||blankPlan():await getMeta('plan:'+uid)||blankPlan(),
+     categories:data.categories,transactions:data.transactions}
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}))
+   link.download='Hishab-'+backup.mode+'-'+today+'.json';link.click()
+   setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+ }catch(e){toast('Export failed. Check the connection and retry.')}
+ break
+}
  case 'csv':{
  const items=page==='Trends'?byMonth(month):filter?tx.filter(t=>t.date===filter):range()
  const lines=[['Date','Description','Amount','Type','Category','Wallet'],...items.map(t=>[t.date,t.title,t.amount,t.type,t.category_name,wallet(t)])]
@@ -235,7 +270,7 @@ $('mic').onclick=()=>{
  const r=new Speech();r.lang=$('lang').value;r.onstart=()=>{$('mic').disabled=true;$('say').placeholder='Listening…'}
  r.onend=()=>{$('mic').disabled=false;$('say').placeholder='Record or ask…'}
  r.onerror=()=>toast('Could not hear you. Check microphone access or type instead.')
- r.onresult=e=>{$('say').value=e.results[0][0].transcript;submit($('say').value)}
+ r.onresult=e=>{$('say').value=e.results[0][0].transcript;submit($('say').value,'voice')}
  r.start()
 }
 window.addEventListener('unhandledrejection',()=>toast('Could not complete that action. Please retry.'))

@@ -1,3 +1,5 @@
+import {commit as commitLocal} from './device-store.js'
+import {prepareEntry} from './ledger.js'
 import {
   getSession,
   startLocalOnlySession,
@@ -364,7 +366,11 @@ function renderTxRows(container, list) {
   container.querySelectorAll('[data-del-id]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-del-id');
-      await removeTransaction(state.user.id, id);
+      if(state.user.localOnly){
+        const previous=state.transactions.find(t=>t.id===id)
+        if(!previous||!confirm('Delete this entry?'))return
+        try{await commitLocal(state.user.id,[previous],[])}catch(e){showToast(e.message);return}
+      }else await removeTransaction(state.user.id, id);
       await refreshData();
       showToast('Transaction deleted');
     });
@@ -618,6 +624,8 @@ function setModalType(type, selectedCatId = null) {
 
 function openTxModal(editId = null, preset = null) {
   const existing = editId ? state.transactions.find((t) => t.id === editId) : null;
+  state.originalEntry=existing
+  state.entryOperation={id:crypto.randomUUID(),at:new Date().toISOString()}
   $('tx-id').value = existing ? existing.id : '';
   $('tx-amount').value = existing ? existing.amount : '';
   $('tx-title').value = existing ? existing.title : (preset ? preset.title : '');
@@ -768,7 +776,17 @@ function bindEvents() {
     e.preventDefault();
     const catId = $('tx-category').value;
     const cat = state.categories.find((c) => c.id === catId);
-    await saveTransaction(state.user.id, {
+    if(state.user.localOnly){
+      const previous=state.originalEntry
+      try{
+        const item=prepareEntry(state.user.id,{
+          amount:$('tx-amount').value,title:$('tx-title').value,date:$('tx-date').value,
+          wallet:previous?(previous.wallet||'Unassigned'):'Cash'
+        },cat,previous,state.entryOperation)
+        item.note=$('tx-note').value
+        await commitLocal(state.user.id,previous?[previous]:[],[item])
+      }catch(e){showToast(e.message);return}
+    }else await saveTransaction(state.user.id, {
       id: $('tx-id').value || undefined,
       type: state.txModalType,
       amount: Number($('tx-amount').value),

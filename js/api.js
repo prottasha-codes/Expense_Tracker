@@ -1,3 +1,4 @@
+import {deviceSession,seedIfEmpty} from './device-store.js'
 import {
   generateId,
   getMeta,
@@ -100,9 +101,7 @@ export async function getSession() {
 }
 
 export async function startLocalOnlySession({ name = 'My Device Wallet', currency = 'BDT', monthlySalary = 0, overallBudget = 0 } = {}) {
-  let localUser = await getMeta('localDeviceUser');
-  if (!localUser) {
-    localUser = {
+  return deviceSession({
       id: `local-${generateId()}`,
       name,
       email: 'device@local',
@@ -111,12 +110,7 @@ export async function startLocalOnlySession({ name = 'My Device Wallet', currenc
       overallBudget: Number(overallBudget || 0),
       localOnly: true,
       createdAt: new Date().toISOString()
-    };
-    await setMeta('localDeviceUser', localUser);
-  }
-  await setMeta('currentUser', localUser);
-  await setMeta('token', null);
-  return localUser;
+    });
 }
 
 export async function registerUser({ name, email, password, currency, monthlySalary = 0, overallBudget = 0 }) {
@@ -210,7 +204,7 @@ export async function loadUserData(userId) {
       user_id: userId,
       created_at: new Date().toISOString()
     }));
-    await replaceUserCategories(userId, categories);
+    categories=await seedIfEmpty(userId,categories);
   }
   const transactions = await getUserTransactions(userId);
   const pendingCount = (await getSyncQueue(userId)).length;
