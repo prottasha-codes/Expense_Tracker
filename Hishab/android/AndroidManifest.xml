@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.hishab.local" android:versionCode="1" android:versionName="2.1-preview">
+ <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+ <queries><intent><action android:name="android.provider.Telephony.SMS_DELIVER"/></intent></queries>
+ <application android:label="Hishab Local" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">
+  <activity android:name=".Main" android:exported="true">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity>
+  <service android:name=".SalaryListener" android:exported="false" android:label="Hishab salary alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+   <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+  </service>
+ </application>
+</manifest>

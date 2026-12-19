@@ -1,0 +1,15 @@
+{
+  "name": "hishab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node preview.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "fake-indexeddb": "^6.2.9",
+    "firebase": "^11.10.0",
+    "jsdom": "^26.1.0"
+  }
+}

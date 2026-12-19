@@ -1,3 +1,33 @@
+# Hishab 2.1
+
+[Open Hishab](https://prottasha-codes.github.io/Expense_Tracker/) · [Web source](Hishab/app) · [Tests](Hishab/tests)
+
+## শুরু করুন
+
+1. নিজের ডিভাইসে হিসাব রাখুন অথবা একাধিক ডিভাইসে ব্যবহার করতে সাইন ইন করুন।
+2. লিখুন “চা ২০” বা রসিদের ছবি দিন। টাকার অঙ্ক আর ওয়ালেট দেখে সেভ করুন।
+3. অন্য ডিভাইসে যাওয়ার আগে JSON ব্যাকআপ রাখুন। লোকাল হিসাব ক্লাউডে নেওয়ার আগে সঠিক অ্যাকাউন্ট বেছে নিন।
+
+The website accepts pasted payment messages. It cannot read your SMS inbox. The optional Android prototype in Hishab/android runs locally. Family Wallet shares group entries with members. Keep personal entries in your own wallet.
+
+## Run a practice copy
+
+With Node.js 24 installed, run
+
+    cd Hishab
+    npm ci
+    npm start
+
+Open http://127.0.0.1:8797/ in a separate browser profile. This preview disables live Firebase access.
+
+Start a local Firestore emulator on 127.0.0.1 port 18792 before running npm test in Hishab. The tests load Hishab/firestore.rules locally. The gh-pages branch serves the contents of Hishab/app directly.
+
+---
+
+## Original Node.js and SQLite project
+
+The instructions below apply to the older server in the repository root.
+
 # Expense Tracker
 
 Track spending, set budgets and review monthly trends in English or বাংলা. Use the app offline on one device or sign in to sync across devices.
