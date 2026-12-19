@@ -306,7 +306,7 @@ function receiptDialog(){
 function smsDialog(){
  modal('Import SMS',`<p>Paste a completed payment. Remove account numbers and codes. Only reviewed fields are saved.</p>
  <textarea aria-label="Payment SMS" name="notice" rows="5" maxlength="1000" required placeholder="Salary credited BDT 25,000 on 19/12/2026"></textarea>
- ${window.HishabPhone?btn('phoneSetup','Automatic salary alerts')+btn('phoneReview','Pending alerts'):'<small>Automatic salary alerts require the Android app.</small>'}`,f=>{
+ ${window.HishabPhone?btn('phoneSetup','Automatic salary alerts')+btn('phoneReview','Pending alerts'):'<small>Paste a payment message for review. Never paste a PIN or OTP.</small>'}`,f=>{
   const d=payment(f.get('notice'),today)
   $('edit').elements.notice.value=''
   const cat=d.income?cats.find(c=>c.name==='Other Income'):predict(d.title,cats,tx)
