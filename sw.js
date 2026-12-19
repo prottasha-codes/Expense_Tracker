@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prottasha-expense-pages-finance-21';
+const CACHE_NAME = 'prottasha-expense-pages-finance-21-android22';
 const APP_SHELL = [
   './',
   './index.html', './classic.html', './js/home.js','./js/gemini.js','./js/device-store.js','./js/ledger.js','./js/cloud-store.js', './js/firebase.js', './js/config.js', './js/understand.js', './home.css',
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode==='navigate' && url.searchParams.has('copy')) { event.respondWith(caches.open(CACHE_NAME).then(cache=>cache.match('./index.html')).then(saved=>saved||fetch(request)));return }
-  if(url.search)return;
+  if(url.search || url.pathname.endsWith('.apk'))return;
   event.respondWith(
     caches.open(CACHE_NAME).then(cache => cache.match(request)).then((cached) => {
       if (cached) {

@@ -23,3 +23,9 @@ footer button{font-size:13px}dialog p{color:var(--muted)}.line>span{min-width:0}
 dialog textarea{display:block;width:100%;box-sizing:border-box;font:inherit;padding:12px;border:1px solid #789a8d;border-radius:12px;background:transparent;color:inherit;resize:vertical;margin:8px 0}
 dialog code{overflow-wrap:anywhere;user-select:all}
 dialog input[type=file]{max-width:100%;box-sizing:border-box}
+
+.android-download{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:12px 0;padding:12px 16px;background:var(--soft);border-radius:16px}
+.android-download a{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#08654c;color:white;border-radius:12px;padding:11px 16px;text-decoration:none;font-weight:600}
+.android-download a:hover{background:#064c39}
+.android-download small{color:var(--ink);line-height:1.4}
+@media(max-width:540px){.android-download{text-align:center;justify-content:center}.android-download a{width:100%}}
