@@ -1,3 +1,4 @@
+import {sharedPayment} from './imports.js'
 import {language} from './language.js'
 const translate=language()
 const bn=()=>document.getElementById('lang').value==='bn-BD'
@@ -253,6 +254,7 @@ function render(){
  $('chips').innerHTML=btn('receipt',L('▤ রসিদ','▤ Receipt'))+btn('notice',L('✉ মেসেজ','✉ SMS'))+btn('family',L('♧ পরিবার','♧ Family'))+
  btn('ask',L('আজ কত খরচ করেছি?','How much did I spend today?'))+btn('ask',L('গত সপ্তাহে সবচেয়ে বেশি খরচ কোথায়?','Top expense last week?'))+btn('ask',L('দুই মাসের তুলনা','Compare months'))
  Array.from($('chips').children).slice(0,3).forEach((b,i)=>{const title=b.textContent.slice(2);b.innerHTML=glyph([7,5,6][i]);b.title=title;b.setAttribute('aria-label',title)})
+ $('chips').insertAdjacentHTML('afterbegin',btn('smartPaste','📋 Smart Paste · '+L('কপি করা SMS পড়ুন','Read copied SMS'),'','smartPaste'))
  if(window.HishabPhone?.settings)$('chips').insertAdjacentHTML('beforeend','<div class="creditSetup">'+btn('phoneSetup',L('টাকা আসার নোটিফিকেশন চালু করুন','Set up credit alerts'))+btn('phoneReview',L('বাকি প্রস্তাব','Pending alerts'))+'</div>')
  let html=''
  if(page==='Overview'){
@@ -340,6 +342,78 @@ function salaryOffer(d,native=false){
   done()
  },L('হ্যাঁ','Yes'),true)
  $('edit').querySelector('[data-a="declineSalary"]').onclick=()=>{done();$('modal').close();toast('Not added.')}
+}
+function bankOffer(d){
+ const account=uid,id='bank-'+d.id
+ if(tx.some(t=>t.id===id)){return}
+ const income=['credit','salary'].includes(d.kind)
+ const label=({credit:L('টাকা এসেছে','Money received'),salary:L('বেতন এসেছে','Salary received'),withdraw:L('টাকা তোলা হয়েছে','Withdrawal'),purchase:L('কেনাকাটা','Purchase'),debit:L('টাকা কেটেছে','Debit')})[d.kind]
+ const preferred=({salary:'Salary',credit:'Other Income',purchase:'Shopping',withdraw:'Other Expense',debit:'Other Expense'})[d.kind]
+ const choices=cats.filter(c=>c.type===(income?'income':'expense'))
+ const op={id,at:new Date().toISOString()}
+ modal(label,`<div style="text-align:center"><small>${esc(d.sender)} · ${esc(d.date)}</small><h2 style="font-size:30px">${income?'↙ +':'↗ −'}${money(+d.amount)}</h2>
+ <p>${income?L('আয় হিসেবে যোগ করবেন?','Add to income?'):L('খরচ হিসেবে যোগ করবেন?','Add to expenses?')}</p>
+ ${d.kind==='withdraw'?L('নিজের হাতে নগদ নিলে খরচ নয়। সে ক্ষেত্রে না চাপুন।','If you kept the cash, choose No to avoid counting it as spending.') :''}
+ <p>${cloud?esc(cloud.email()):L('শুধু এই ফোনে','This phone only')}</p></div>
+ <label>Category<select name="cat" required>${choices.map(c=>opt(c.id,c.name,c.name===preferred)).join('')}</select></label>
+ <label>Wallet<select name="wallet">${wallets.map(w=>opt(w,w,w===d.wallet)).join('')}</select></label>
+ <p>${L('ব্যাংকের অঙ্ক মিলিয়ে নিন।','Verify the amount with your bank.')}</p>
+ ${btn('ignoreBank',L('না','No'))}`,async f=>{
+  if(uid!==account)throw Error('Account changed.')
+  const cat=choices.find(c=>c.id===f.get('cat'))
+  if(!cat)throw Error('Choose a category')
+  if(tx.some(t=>t.date===d.date&&t.amount===+d.amount&&t.type===cat.type)&&!confirm(L('একই অঙ্কের হিসাব আছে। আবার যোগ করবেন?','Similar amount already recorded. Add another?')))throw Error('Not added.')
+  await change([],[prepareEntry(uid,{date:d.date,wallet:f.get('wallet'),amount:d.amount,title:d.kind==='withdraw'?'Withdrawal':cat.name},cat,null,op,'sms')])
+ },L('হ্যাঁ','Yes'),true)
+ $('edit').elements.cat.value=choices.find(c=>c.name===preferred)?.id||''
+ const no=$('edit').querySelector('[data-a=ignoreBank]')
+ no.onclick=()=>{if($('edit').dataset.busy)return;$('modal').close()}
+ const cancel=$('edit').querySelector('[data-a=close]')
+ cancel.hidden=true
+ cancel.before(no)
+}
+
+let pasteBusy=false
+async function smartPaste(){
+ if(pasteBusy||$('modal').open||!tx||(!cloud&&sessionStorage.hishab==='cloud'))return
+ const owner=uid
+ pasteBusy=true
+ try{
+  const raw=window.HishabPhone?.pastePayment?window.HishabPhone.pastePayment():await navigator.clipboard.readText()
+  if(uid!==owner||$('modal').open)return
+  if(!raw?.trim())throw Error('Empty')
+  reviewMessage(raw,true)
+ }catch{
+  if(owner!==uid||$('modal').open)return
+  modal('Smart Paste',L('কপি করা SMS পাওয়া যায়নি। নিচে চেপে ধরে Paste করুন। পিন বা ওটিপি দেবেন না।','Clipboard unavailable. Paste one payment SMS below. Never paste PINs or codes.')+'<textarea autocomplete="off" name="notice" rows="3" maxlength="2000" required></textarea>',f=>{
+   const text=f.get('notice')
+   later(()=>{if(owner===uid&&!$('modal').open)reviewMessage(text,true)})
+  },L('দেখুন','Review'),true)
+  const field=$('edit').elements.notice
+  field.onpaste=e=>{
+   const text=e.clipboardData?.getData('text/plain')
+   if(!text)return
+   e.preventDefault();$('modal').close()
+   if(owner===uid)reviewMessage(text,true)
+  }
+  field.focus()
+ }finally{pasteBusy=false}
+}
+
+function receiveShare(){
+ if(!window.HishabPhone?.takeShare||$('modal').open||recovered||!tx||(!cloud&&sessionStorage.hishab==='cloud'))return
+ const raw=window.HishabPhone.takeShare()
+ if(!raw)return
+ reviewMessage(raw,false)
+}
+function reviewMessage(raw,pasted){
+ try{
+  if(raw.length>2000)throw Error()
+  const proposal=sharedPayment(raw,iso(new Date()))
+  bankOffer({...proposal,id:crypto.randomUUID(),sender:pasted?'Smart Paste':L('শেয়ার করা মেসেজ','Shared message')})
+ }catch{
+  modal(L('হিসাব যোগ হয়নি','Nothing added'),L('একটি সম্পন্ন লেনদেনের মেসেজ শেয়ার করুন। অঙ্ক ও আয় বা খরচ স্পষ্ট থাকতে হবে। পিন বা ওটিপি শেয়ার করবেন না।','Share one completed transaction with a clear amount and direction. Never share PINs or verification codes.'))
+ }
 }
 function checkSalary(manual=false){
  if(!window.HishabPhone?.next||(!cloud&&sessionStorage.hishab==='cloud')||recovered||!tx||$('modal').open)return
@@ -655,7 +729,7 @@ case 'deviceCopy':{
  break
 }
 case 'privacy':
- modal('Privacy & help','<p>Hishab 2.6 · '+(navigator.onLine?'Online':'Offline')+' · '+(cloud?'Cloud wallet':'Device wallet')+'</p>'+ (sessionStorage.hishabLastIssue?'<small>'+esc(sessionStorage.hishabLastIssue)+'</small>':'')+'<p>Device mode stores records in this browser. After sign-in, use Review device copy to copy your own device wallet once. Sign out to access the original. Accounts sync with Firebase. These wallets are separate.</p><p>Optional Gemini Nano runs locally for English commands in supported desktop browsers. Enable for this tab only. The model may require a large download. Bengali uses the local parser. Only your command goes into the model. Totals are computed from your records. Categories and question types are estimated on this device. Check the amount and category before saving. Your browser may send voice to its speech provider.</p><p>Export JSON saves an unencrypted file. Restore copy opens a separate local wallet. Bookmark that copy to return to it.</p>'+btn('revoke','Ask again before voice entry')+btn('health','App health')+btn('feedback','Save feedback file'))
+ modal('Privacy & help','<p>Hishab 2.9 · '+(navigator.onLine?'Online':'Offline')+' · '+(cloud?'Cloud wallet':'Device wallet')+'</p>'+ (sessionStorage.hishabLastIssue?'<small>'+esc(sessionStorage.hishabLastIssue)+'</small>':'')+'<p>Device mode stores records in this browser. After sign-in, use Review device copy to copy your own device wallet once. Sign out to access the original. Accounts sync with Firebase. These wallets are separate.</p><p>Optional Gemini Nano runs locally for English commands in supported desktop browsers. Enable for this tab only. The model may require a large download. Bengali uses the local parser. Only your command goes into the model. Totals are computed from your records. Categories and question types are estimated on this device. Check the amount and category before saving. Your browser may send voice to its speech provider.</p><p>Export JSON saves an unencrypted file. Restore copy opens a separate local wallet. Bookmark that copy to return to it.</p>'+btn('revoke','Ask again before voice entry')+btn('health','App health')+btn('feedback','Save feedback file'))
  break
 case 'revoke':localStorage.removeItem('voiceConsent');$('modal').close();toast('Voice prompt reset.');break
 case 'health':{
@@ -668,6 +742,7 @@ case 'feedback':
  modal('Pilot feedback','<p>No account or transaction details are included. Leave out private information.</p>'+field('What worked or needs improvement?','comment','','text','required maxlength="500"'),f=>download(JSON.stringify({version:9,comment:f.get('comment')}),'application/json','Hishab-feedback.json'),'Download')
  break
 case 'receipt':receiptDialog();break
+case 'smartPaste':await smartPaste();break
 case 'notice':smsDialog();break
 case 'phoneSetup':$('modal').close();window.HishabPhone?.settings();break
 case 'phoneReview':$('modal').close();checkSalary(true);break
@@ -878,6 +953,9 @@ $('lang').onchange=changeLanguage
 document.documentElement.lang=bn()?'bn':'en'
 if(recovered||cloud||sessionStorage.hishab!=='cloud')await reload()
 if(window.HishabPhone){
+ window.addEventListener('hishabshare',receiveShare)
+ $('modal').addEventListener('close',()=>setTimeout(receiveShare,150))
+ receiveShare()
  $('account').hidden=false
  $('classic').hidden=true
  let waiting=false

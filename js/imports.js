@@ -76,3 +76,17 @@ export async function scan(file,lang,status){
   return (await worker.recognize(canvas)).data.text
  }finally{await worker.terminate()}
 }
+
+export function sharedPayment(raw,date){
+ const text=norm(raw)
+ if(/otp|password|passcode|\bpin\b|verification|secret|code|token|পিন|কোড|পাসও|ওটিপি|ব্যর্থ|হয়নি|হয়নি|বাতিল|হবে|অনুরোধ|অফার|declin|fail|pending|revers|unsuccessful|cancel|reject|request|scheduled|will be|\bnot\b|offer|cashback|refund/.test(text))throw Error('Unconfirmed')
+ const body=text.split(/\b(?:bal(?:ance)?|available)\b|ব্যালেন্স/)[0]
+ const withdraw=/withdrawn|withdrawal|cash out|উত্তোলন|তুলেছেন/.test(body)
+ const purchase=/purchase|\bpos\b|payment to|payment of|paid|কেনাকাটা|পরিশোধ/.test(body)
+ const debit=withdraw||purchase||/debited|sent to|কাটা হয়েছে|কাটা হয়েছে|কেটে|কেটেছে|পাঠিয়েছেন|পাঠিয়েছেন/.test(body)
+ const credit=/credited|received|deposited|জমা|পেয়েছেন|পেয়েছেন/.test(body)
+ if(credit===debit)throw Error('Unclear direction')
+ const p=payment(text.replace(/(tk\.?|bdt|৳)\s*:/g,'$1 '),date)
+ if(!Number.isFinite(+p.amount)||+p.amount<=0)throw Error('Invalid amount')
+ return {amount:p.amount,date:p.date,wallet:p.wallet,kind:credit?(p.salary?'salary':'credit'):withdraw?'withdraw':purchase?'purchase':'debit'}
+}

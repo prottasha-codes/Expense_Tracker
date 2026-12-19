@@ -107,3 +107,4 @@ nav button.active{background:var(--soft);color:var(--green)}
 .android-download a:hover{background:#064c39}
 .android-download small{color:var(--ink);line-height:1.4}
 @media(max-width:540px){.android-download{text-align:center;justify-content:center}.android-download a{width:100%}}
+#chips button.smartPaste{grid-column:1/-1;background:#096b52;color:white;font-weight:650;font-size:15px;border-radius:14px;min-height:48px}
