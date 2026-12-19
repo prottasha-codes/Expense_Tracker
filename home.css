@@ -23,6 +23,84 @@ footer button{font-size:13px}dialog p{color:var(--muted)}.line>span{min-width:0}
 dialog textarea{display:block;width:100%;box-sizing:border-box;font:inherit;padding:12px;border:1px solid #789a8d;border-radius:12px;background:transparent;color:inherit;resize:vertical;margin:8px 0}
 dialog code{overflow-wrap:anywhere;user-select:all}
 dialog input[type=file]{max-width:100%;box-sizing:border-box}
+[hidden]{display:none!important}
+@media screen{
+#start{margin-bottom:14px}
+#start .hero{padding:18px 20px;border-radius:22px}
+#start .hero hr{margin:12px 0}
+#start .big{font-size:clamp(26px,7vw,38px);overflow-wrap:anywhere}
+.actions,#chips{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+.actions button{min-height:49px;border-radius:14px;background:#097655;color:white;font-weight:700}
+.actions button:first-child{background:#a83d26}
+#chips{grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;padding:0;margin:14px 0}
+#chips button{width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4;padding:10px 4px;min-height:46px;color:var(--ink)}
+#chips button[data-a=ask]{background:var(--paper);border:1px solid var(--line);font-size:13px;height:100%}
+#tiles{margin:12px 0 18px}
+#prompt button{flex:none}
+#prompt input{width:0;min-width:0}
+.guide{background:var(--soft);border-inline-start:4px solid var(--green);padding:13px 16px;border-radius:10px;line-height:1.65}
+#aiMore{padding:12px 0}
+#aiMore summary{cursor:pointer}
+#lang{width:auto;min-width:60px;padding:7px 4px}
+nav button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+form .row>*{min-width:0}
+#modal fieldset{min-width:0}
+#modal button{white-space:normal}
+#start .hero .row>div{max-width:100%;overflow-wrap:anywhere}
+#view .grid:has(.ring):not(:has(.pulse)){grid-template-columns:1fr}
+#view .ring{max-width:224px}
+@media(max-width:970px){
+header .wrap,header .row{gap:4px}
+header button{padding:8px}
+header strong{font-size:18px}
+nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;padding:6px 3px}
+nav button{font-size:clamp(11px,3.4vw,14px);padding:10px 0;min-height:44px}
+#tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+#tiles button{white-space:normal;min-width:0;flex-direction:column;justify-content:center;font-size:13px}
+#tiles img{width:42px;height:42px}
+#view .grid{grid-template-columns:minmax(0,1fr)}
+#start .hero .row b{font-size:16px}
+#start .hero .row{gap:6px}
+#start .hero small{font-size:13px}
+.actions button{font-size:15px;padding:8px 4px}
+}
+@media(max-width:370px){#chips{grid-template-columns:repeat(2,minmax(0,1fr))}header .logo{display:none}#start .hero{padding:14px}}
+}
+
+.creditSetup{grid-column:1/-1;display:grid;grid-template-columns:2fr 1fr;gap:8px}#chips .creditSetup button{color:var(--green);border:1px solid var(--green)}
+
+.sample{display:flex;gap:3px;margin:12px 0}.sample i{height:12px;border-radius:8px;background:#139876;width:40%}.sample i:nth-child(2){width:60%;background:#c8e4d9}.sample i:last-child{display:none}#view>.card+.grid{margin-top:14px}
+@media screen{#plus{position:static;display:block;margin:12px auto 95px}body{padding-bottom:80px}}
+
+nav button{display:flex;gap:6px;align-items:center;justify-content:center}
+nav button svg{flex:none}
+nav button:not(.active):not(:hover):not(:focus-visible) span{display:none}
+nav button.active{background:var(--soft);color:var(--green)}
+#chips button:is([data-a=receipt],[data-a=notice],[data-a=family]){display:grid;place-items:center;color:#3455ad;background:#e5efff;border:none}
+#chips button[data-a=receipt]{color:#a3430d;background:#ffecd1}
+#chips button[data-a=family]{color:#743fb1;background:#f1e6ff}
+.pockets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.pocket.card{padding:15px;border-radius:24px}
+.pocket summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}
+.pocket summary::-webkit-details-marker{display:none}
+.pocket summary div{flex:1;min-width:0;overflow-wrap:anywhere}
+.pocket summary strong{display:block;font-size:clamp(19px,5vw,26px)}
+.pocket summary b{color:var(--green);font-size:24px}
+.pocket[open] summary b{transform:rotate(180deg)}
+.purse{width:30%;max-width:124px;transition:transform .22s ease}
+.pocket[open] .purse,.pocket summary:hover .purse{transform:rotate(-6deg) scale(1.06)}
+.allocation{display:grid;grid-template-columns:44% 1fr;align-items:center;gap:10px;margin:15px 0}
+.wheel{position:relative;max-width:200px}
+.wheel svg{display:block;transform:rotate(-90deg);width:100%}
+.wheel div{position:absolute;inset:23%;display:grid;align-content:center;text-align:center;pointer-events:none;overflow-wrap:anywhere;font-size:clamp(11px,3vw,15px)}
+.wheel circle[data-a]{cursor:pointer}
+.wheel circle[data-a]:hover{stroke-width:23}
+.allocation .slice{display:flex;width:100%;align-items:center;gap:6px;padding:7px 1px;font-size:13px;white-space:normal;text-align:left;color:var(--ink)}
+.slice i{width:10px;height:10px;border-radius:50%;flex:none}
+.slice>span{flex:1;overflow-wrap:anywhere}
+.slice small{display:block}
+@media(max-width:760px){.pockets{grid-template-columns:1fr}nav button{flex-direction:column;padding:6px 1px;gap:2px}nav button span{font-size:12px}nav button:not(.active) span{display:none}.allocation{grid-template-columns:42% minmax(0,1fr)}}
+@media(max-width:345px){.allocation{grid-template-columns:1fr}.wheel{width:150px;margin:auto}}
 
 .android-download{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:12px 0;padding:12px 16px;background:var(--soft);border-radius:16px}
 .android-download a{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#08654c;color:white;border-radius:12px;padding:11px 16px;text-decoration:none;font-weight:600}

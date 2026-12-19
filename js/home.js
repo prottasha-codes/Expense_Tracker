@@ -1,3 +1,7 @@
+import {language} from './language.js'
+const translate=language()
+const bn=()=>document.getElementById('lang').value==='bn-BD'
+const L=(b,e)=>bn()?b:e
 import {overview,goalPayment,afford,movement} from './planner.js'
 import * as queue from './pending.js'
 import {snapshot,backup,stableRead,preview} from './safety.js'
@@ -65,6 +69,7 @@ async function openAccount(service,id,profile){
  stopWatch?.()
  cloud=service;remote=data;uid=id;user={...data.profile,id}
  sessionStorage.hishab='cloud'
+ if(window.HishabPhone)localStorage.phoneCloud='yes'
  $('account').textContent='Sign out'
  $('mode').textContent='Cloud account · '+service.email()
  $('classic').hidden=true
@@ -91,7 +96,7 @@ function signIn(register=false){
  const service=await connect(),email=f.get('email').trim(),password=f.get('password')
  const id=await (register?service.register:service.login)(email,password)
  await openAccount(service,id,{name:'My Wallet',currency:'BDT',monthlySalary:0,overallBudget:0})
- plan=user.plan||blankPlan();resetView()
+ plan=user.plan||blankPlan();resetView();if(window.HishabPhone)setTimeout(checkSalary,400)
  },register?'Create account':'Sign in')
 }
 $('account').onclick=async()=>{
@@ -99,6 +104,7 @@ $('account').onclick=async()=>{
  if(pending.length&&!confirm('Pending work stays on this device. Sign in to the same account to sync. Sign out?'))return
  stopWatch?.()
  $('view').textContent='Signing out…';$('answer').textContent='';$('toast').hidden=true;await cloud.logout()
+ localStorage.removeItem('phoneCloud')
  sessionStorage.removeItem('hishab')
  location.reload()
 }
@@ -125,8 +131,54 @@ function modal(title,content,submit,label='Save',allowOffline=false){
 async function reload(){const data=remote||await loadUserData(uid);cats=data.categories;tx=cloud?visibleRows():data.transactions;render()}
 function range(i=$('period').selectedIndex){return tx.filter(t=>[t.date===today,t.date>=week&&t.date<=today,t.date.startsWith(month),t.date.startsWith(month.slice(0,4))][i])}
 function timeline(list){
- return group(list,t=>t.date).map(([date,items])=>`<h3>${row(date===today?'Today':date===day(-1)?'Yesterday':date,items.length+' · '+money(sum(items))+' spent')}</h3>`+items.map(t=>btn('edit',`${picture(t)?art(picture(t)):'<i>'+esc(category(t.category_id)?.icon||'◌')+'</i>'}<span>${esc(t.title)}<br><small>${esc(t.category_name)} · ${esc(wallet(t))}</small></span><b class="${t.type==='income'?'positive':''}">${t.type==='income'?'+':'−'}${money(t.amount)}</b>`,t.id,'row line')).join('')).join('')||'<p>No entries here yet.</p>'+btn('add','＋ Add transaction','','green')
+ return group(list,t=>t.date).map(([date,items])=>`<h3>${row(date===today?'Today':date===day(-1)?'Yesterday':date,items.length+' · '+money(sum(items))+' spent')}</h3>`+items.map(t=>btn('edit',`${picture(t)?art(picture(t)):'<i>'+esc(category(t.category_id)?.icon||'◌')+'</i>'}<span><span data-user>${esc(t.title)}</span><br><small>${esc(t.category_name)} · ${esc(wallet(t))}</small></span><b class="${t.type==='income'?'positive':''}">${t.type==='income'?'+':'−'}${money(t.amount)}</b>`,t.id,'row line')).join('')).join('')||'<p>No entries here yet.</p>'+btn('add','＋ Add transaction','','green')
 }
+const paths=[
+'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
+'M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6M9 12h4',
+'M20 8V6H5a2 2 0 0 1 0-4h12v4M3 4v15q0 2 2 2h16V8H5M21 12h-6v5h6',
+'M10 3a9 9 0 1 0 11 11H10ZM14 2v8h8a9 9 0 0 0-8-8Z',
+'M3 3v18h18M7 16v-4m5 4V6m5 10V9',
+'M3 5h18v14H3ZM3 6l9 7 9-7',
+'M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8ZM5 21a7 7 0 0 1 14 0M19 5q5 4 0 7M5 5q-5 4 0 7',
+'M4 8V4h4m8 0h4v4M4 16v4h4m8 0h4v-4M7 12h10M9 8h6M9 16h6']
+function glyph(i){return `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[i]}"/></svg>`}
+function purse(w){
+ const [light,dark]=({Cash:['#29c8a0','#006451'],Bank:['#87aaff','#4147b1'],bKash:['#ff86b1','#bc155f'],Nagad:['#ffb14a','#c34411']})[w]||['#a8aab9','#53556b']
+ return `<svg class="purse" viewBox="0 0 128 98" aria-hidden="true">
+ <ellipse cx="65" cy="88" rx="48" ry="6" fill="${dark}" opacity=".14"/>
+ <rect x="12" y="21" width="99" height="62" rx="12" fill="${dark}"/>
+ <g transform="rotate(-14 63 33)"><rect x="31" y="9" width="68" height="44" rx="5" fill="#a6e9b7" stroke="#347b62" stroke-width="2"/><path d="M39 16h52v26H39Z" stroke="#55a67c" fill="none"/><circle cx="65" cy="28" r="11" fill="#52af80"/></g>
+ <rect x="12" y="32" width="102" height="54" rx="11" fill="${light}"/><path d="M12 47q65 24 102-8v36q0 11-11 11H23q-11 0-11-11" fill="${dark}" opacity=".49"/>
+ <rect x="81" y="46" width="39" height="25" rx="10" fill="${dark}"/><circle cx="94" cy="58" r="5" fill="#ffe292"/>
+ <circle cx="35" cy="64" r="16" fill="#ffce55" stroke="#fff1b3" stroke-width="3"/><text x="35" y="71" text-anchor="middle" fill="#884a16" font-size="19" font-weight="bold">৳</text></svg>`
+}
+function walletPanel(w){
+ const items=tx.filter(t=>wallet(t)===w)
+ return `<details class="pocket card"><summary>${purse(w)}<div><span>${esc(w)}</span><strong>${money(walletBalance(items,plan.opening,w))}</strong></div><b>⌄</b></summary>
+ <div class="actions">${btn('pocketOut','− Expense',w)}${btn('pocketIn','＋ Income',w)}</div>
+ ${w==='Unassigned'?'':btn('opening','Opening balance',w,'line')}${items.length?timeline(items.slice(0,4))+btn('wallet','All entries →',w):''}</details>`
+}
+function allocation(rows,limit,example=false){
+ const spent=example?4000:sum(rows),left=Math.max(0,limit-spent),base=Math.max(limit,spent)
+ const parts=example?[[L('খরচ','Spent'),spent,[]]]:ranked(rows)
+ const colors=['#7762d8','#f39938','#df5181','#2184cc','#cc6349','#56833f']
+ if(left)parts.push([L('বাকি','Left'),left,null])
+ let offset=0
+ const pieces=[],keys=[]
+ for(const [i,[name,value,items]] of parts.entries()){
+  const pct=value/base*100,color=items?colors[i%colors.length]:'#14b592'
+  const active=items&&!example
+  const key=active?' data-a="budgetPart" data-v="'+esc(name)+'"':''
+  pieces.push(`<circle ${key} cx="60" cy="60" r="46" fill="none" stroke="${color}" stroke-width="19" pathLength="100" stroke-dasharray="${pct} 100" stroke-dashoffset="-${offset}"/>`)
+  offset+=pct
+  const tag=active?'button':'div'
+  keys.push(`<${tag} class="slice"${key}><i style="background:${color}"></i><span>${items?.length?esc(category(items[0].category_id)?.icon||'')+' ':''}<span>${esc(name)}</span><small>${money(value)}</small></span><b>${+pct.toFixed(1)}%</b></${tag}>`)
+ }
+ return `<div class="allocation"><div class="wheel"><svg viewBox="0 0 120 120">${pieces.join('')}</svg><div><small>${L('খরচ','Spent')}</small><strong>${money(spent)}</strong></div></div><div>${keys.join('')}</div></div>
+ ${spent>limit?'<b style="color:#d55539">'+L('বাজেট ছাড়িয়েছে ','Over budget ')+money(spent-limit)+'</b> · '+L('শতাংশ মোট খরচের','Shares of spending'):L('মাসের বাজেট','Monthly budget')+' · '+money(limit)}`
+}
+
 function chart(a){
  const colors=['#18a879','#ffad5c','#8981df','#ef8095','#57aada','#c8ca50','#df8060','#388989','#efbd36','#997780'],total=sum(a),rows=ranked(a);let offset=0
  const rings=rows.map(([name,val],i)=>{const pct=100*val/total;let s=`<circle cx="60" cy="60" r="48" pathLength="100" fill="none" stroke="${colors[i%10]}" stroke-width="16" stroke-dasharray="${Math.max(.03,pct-(rows.length>1?Math.min(1,pct/4):0))} 100" stroke-dashoffset="-${offset}" data-a="cat" data-v="${esc(name)}"><title>${esc(name)} · ${money(val)}</title></circle>`;offset+=pct;return s}).join('')
@@ -160,7 +212,7 @@ function guidance(){
 }
 function budget(){
  const a=byMonth(month),cap=+user.overallBudget,{spent,remaining}=getSpendingSummary(a,cap)
- return `<h2>${row('Monthly budget',btn('budget',cap?'Edit':'Set budget ↗'))}</h2>${guidance()}`+(cap?row(money(Math.abs(remaining))+(cap>=spent?' left':' over'),money(cap))+bar(spent,cap):'<small>Set a spending limit for the month.</small>')+cats.filter(c=>c.type==='expense'&&c.monthly_budget).map(c=>{let n=sum(a.filter(t=>t.category_id===c.id)),p=Math.round(100*n/c.monthly_budget);return n&& (page==='Plan'||p>=80)?`<p>${row(esc(c.icon+' '+c.name),p+'% '+(p>=100?' · Limit reached':p>=80?' · Near limit':''))}${bar(n,c.monthly_budget)}</p>`:''}).join('')
+ return `<h2>${row('Monthly budget',btn('budget',cap?'Edit':'Set budget ↗'))}</h2>${guidance()}`+(cap?allocation(a,cap):'<small>Set a spending limit for the month.</small>')+cats.filter(c=>c.type==='expense'&&c.monthly_budget).map(c=>{let n=sum(a.filter(t=>t.category_id===c.id)),p=Math.round(100*n/c.monthly_budget);return n&& (page==='Plan'||p>=80)?`<p>${row(esc(c.icon+' '+c.name),p+'% '+(p>=100?' · Limit reached':p>=80?' · Near limit':''))}${bar(n,c.monthly_budget)}</p>`:''}).join('')
 }
 function goals(){return `<h2>${row('Savings goals',btn('goal','＋ Goal'))}</h2>`+(plan.goals.map((g,i)=>btn('goal',row(esc(g.name),money(g.saved)+' / '+money(g.target))+bar(g.saved,g.target)+'<small>'+money(Math.max(0,g.target-g.saved))+' to go</small>'+goalHint(g),i,'line')).join('')||'<small>Track a target, like a new laptop.</small>')}
 function briefing(){
@@ -183,26 +235,49 @@ function render(){
  $('heading').textContent=page;$('account').title=cloud?'Sign out of '+cloud.email():'Sign in or create account';$('nav').innerHTML=['Overview','Timeline','Wallets','Plan','Trends'].map(p=>btn('page',p,p,page===p?'active':'')).join('')
  $('period').hidden=!['Overview','Timeline'].includes(page)
  $('tiles').hidden=page!=='Overview';$('tiles').innerHTML=tiles.map(([id,name])=>btn('tile',art(id)+'<span>'+name+'</span>',id,'tile')).join('')
- $('chips').innerHTML=btn('receipt','▤ Receipt scanner')+btn('notice','✉ SMS import')+btn('family','♧ Family Wallet')+btn('ask','আজ কত খরচ করেছি?')+btn('ask','Top expense last week?')+btn('ask','Compare months')
+ const home=page==='Overview'
+ for(const id of ['chips','prompt','aiMore','tiles'])$(id).hidden=!home
+ $('heading').textContent=({Overview:'Home',Timeline:'History',Plan:'Budget',Trends:'Compare'})[page]||page
+ const tabs=['Home','History','Wallets','Budget','Compare']
+ Array.from($('nav').children).forEach((b,i)=>{b.innerHTML=glyph(i)+'<span>'+tabs[i]+'</span>';b.title=L(['হোম','লেনদেন','ওয়ালেট','বাজেট','তুলনা'][i],tabs[i]);b.setAttribute('aria-label',b.title)})
+ const guides={
+ Timeline:L('তারিখ ধরে আয় ও খরচ দেখুন। বদলাতে লেনদেনে চাপুন।','Tap an entry to edit it, or open Calendar to pick a day.'),
+ Wallets:L('হিসাব শুরুর আগে কোথায় কত ছিল? শুরুর টাকা দিন। একই টাকা আবার আয় হিসেবে দেবেন না।','Set the money you started with in each wallet. Don’t count it again as income.'),
+ Plan:L('মাসে কত খরচ করবেন ঠিক করুন। সঞ্চয়ের লক্ষ্য আলাদা করে রাখুন। এতে ওয়ালেট থেকে টাকা কাটবে না।','Set a monthly spending limit and track savings. These targets do not move money.'),
+ Trends:L('সবুজ বার এই মাসের, বেগুনি গত মাসের। লম্বা বার মানে বেশি টাকা।','Green shows this month, purple shows last month. Longer bars mean larger amounts.')}
+ $('start').innerHTML=home?'':'<p class="guide">'+guides[page]+'</p>'
+ $('say').placeholder=L('যেমন, বাস ভাড়া ৫০','Try Coffee 90 or ask a question')
+ $('mic').title=L('মুখে বলুন','Speak')
+ $('mic').setAttribute('aria-label',$('mic').title)
+ $('aiMore').querySelector('summary').textContent=L('সহকারী ও AI সেটিংস','Assistant & AI settings')
+ $('chips').innerHTML=btn('receipt',L('▤ রসিদ','▤ Receipt'))+btn('notice',L('✉ মেসেজ','✉ SMS'))+btn('family',L('♧ পরিবার','♧ Family'))+
+ btn('ask',L('আজ কত খরচ করেছি?','How much did I spend today?'))+btn('ask',L('গত সপ্তাহে সবচেয়ে বেশি খরচ কোথায়?','Top expense last week?'))+btn('ask',L('দুই মাসের তুলনা','Compare months'))
+ Array.from($('chips').children).slice(0,3).forEach((b,i)=>{const title=b.textContent.slice(2);b.innerHTML=glyph([7,5,6][i]);b.title=title;b.setAttribute('aria-label',title)})
+ if(window.HishabPhone?.settings)$('chips').insertAdjacentHTML('beforeend','<div class="creditSetup">'+btn('phoneSetup',L('টাকা আসার নোটিফিকেশন চালু করুন','Set up credit alerts'))+btn('phoneReview',L('বাকি প্রস্তাব','Pending alerts'))+'</div>')
  let html=''
  if(page==='Overview'){
  const hero=`<section class="hero card"><div class="row"><small>Available balance · All wallets</small>${btn('page','Wallets ↗','Wallets')}</div><div class="big">${money(balance)}</div><hr><div class="row"><div><small>↙ Income</small><b>${money(sum(a,'income'))}</b></div><div><small>↗ Expenses</small><b>${money(sum(a))}</b></div><div><small>Today · ${daily.length} entries</small><b>${money(sum(daily))}</b></div></div></section>`
- html=`<div class="grid">${hero}${chart(a)}</div>${briefing()}<div class="grid">${card(row('<h2>Recent activity</h2>',btn('page','See all →','Timeline'))+timeline(a.slice(0,5)))}<div>${card(budget())}<br>${card(goals())}</div></div>`
+ $('start').innerHTML=hero+'<div class="actions">'+btn('add',L('− খরচ যোগ করুন','− Add expense'))+btn('income',L('＋ আয় যোগ করুন','＋ Add income'))+'</div>'
+ html=`<div class="grid">${chart(a)}${briefing()}</div><div class="grid">${card(row('<h2>Recent activity</h2>',btn('page','See all →','Timeline'))+timeline(a.slice(0,5)))}<div>${card(budget())}<br>${card(goals())}</div></div>`
  }
  if(page==='Timeline'){
  const list=filter?tx.filter(t=>t.date===filter):a
  html=card(row(btn('calendar','▦ Calendar'),btn('csv','↓ CSV'))+(filter?btn('clear',filter+' ✕'):'')+timeline(list))
  }
- if(page==='Wallets')html=`<div class="grid">${walletList.map(w=>{const items=tx.filter(t=>wallet(t)===w);return card(row('<h2>'+w+'</h2>',w==='Unassigned'?'':btn('opening','Opening balance',w))+'<strong>'+money(walletBalance(items,plan.opening,w))+'</strong>'+timeline(items.slice(0,4))+btn('wallet','All entries →',w))}).join('')}</div>`
+ if(page==='Wallets')html='<div class="pockets">'+walletList.map(walletPanel).join('')+'</div>'
  if(page==='Plan'){
  const recurring=group(m.filter(t=>t.type==='expense'),t=>norm(t.title)+' · '+money(t.amount)).filter(([k])=>last.some(t=>t.type==='expense'&&norm(t.title)+' · '+money(t.amount)===k)).map(([k])=>k)
  html=`<div class="grid">${card(budget())}<div>${card(goals())}<br>${card(row('<h2>Monthly repeats</h2>',btn('reminder','＋ Reminder'))+([...new Set([...plan.regular,...recurring])].map(k=>row(esc(k),btn('repeat',plan.regular.includes(k)?'✓ Tracked':'Track monthly?',k))).join('')||'<small>Matching expenses in consecutive months appear here.</small>'))}</div></div>`
  }
  if(page==='Trends'){
  const pairs=[['Income',sum(m,'income'),sum(last,'income')],['Expenses',sum(m),sum(last)],...[...new Set([...ranked(m),...ranked(last)].map(r=>r[0]))].map(k=>[k,...[m,last].map(x=>ranked(x).find(r=>r[0]===k)?.[1]||0)])]
- html=card(row('<h2>Monthly comparison</h2>',btn('csv','↓ This month'))+'<small>🟢 '+month+' · 🟣 '+prev+'</small>'+pairs.map(([k,x,y])=>`<p>${row(esc(k),money(x)+' / '+money(y)+' · '+movement(x,y))}${[x,y].map((n,i)=>`<div class="bar" style="background:${i?'#8981df':'#18a879'};width:${100*n/Math.max(1,x,y)}%"></div>`).join('')}</p>`).join('')+btn('print','Print / PDF'))
+ html=chart(m)+card(row('<h2>Monthly comparison</h2>',btn('csv','↓ This month'))+'<small>🟢 '+month+' · 🟣 '+prev+'</small>'+pairs.map(([k,x,y])=>`<p>${row(esc(k),money(x)+' / '+money(y)+' · '+movement(x,y))}${[x,y].map((n,i)=>`<div class="bar" style="background:${i?'#8981df':'#18a879'};width:${100*n/Math.max(1,x,y)}%"></div>`).join('')}</p>`).join('')+btn('print','Print / PDF'))
  }
+ if(page==='Trends'&&!m.length&&!last.length)html=card(L('এই মাসে বা গত মাসে কোনো হিসাব নেই। আয় বা খরচ যোগ করলে এখানে তুলনা দেখবেন।','Add an entry for this or last month to see the comparison.')+btn('add','＋ Add transaction'))+html
+ if(page==='Plan'&&!user.overallBudget)html=card('<small>'+L('উদাহরণ · আপনার হিসাব নয়','Example only')+'</small>'+allocation([],10000,true))+html
  $('view').innerHTML=html
+ $('plus').hidden=home
+ translate()
 }
 let editing,lastDraft=null,recent=null
 function readableError(error){
@@ -251,24 +326,25 @@ const later=fn=>setTimeout(fn,0)
 function salaryOffer(d,native=false){
  const owner=uid
  const done=()=>{if(native){window.HishabPhone.dismiss(d.id);setTimeout(checkSalary,350)}}
- const category=cats.find(c=>c.type==='income'&&c.name==='Salary')
- if(!category){toast('Add a Salary category first.');return}
+ const salary=d.salary!==false
+ const category=cats.find(c=>c.type==='income'&&c.name===(salary?'Salary':'Other Income'))
+ if(!category){toast(L('আয়ের খাত খুঁজে পাওয়া যায়নি।','Income category unavailable.'));return}
  const id=native?'salary-'+d.id:crypto.randomUUID()
  if(tx.some(t=>t.id===id)){done();return}
  const op={id,at:new Date().toISOString()}
- modal('বেতন যোগ করবেন?',`<h2>${money(+d.amount)} · Salary</h2><p>${esc(d.date)} · ${esc(d.wallet)} ${d.party?' · '+esc(d.party):''}</p>
- <p>এই টাকা Income → Salary-তে যোগ করতে চান?</p>${btn('declineSalary','না · No')}`,async()=>{
+ modal(salary?L('বেতন যোগ করবেন?','Add salary?'):L('টাকা এসেছে। যোগ করবেন?','Add this credit?'),`<h2>${money(+d.amount)} · ${salary?L("বেতন","Salary"):L("অন্যান্য আয়","Other Income")}</h2><p>${esc(d.date)} · ${esc(d.wallet)} ${d.party?' · '+esc(d.party):''}</p>
+ <p>${cloud?esc(cloud.email()):"This device only"}</p><p>${L("এই টাকা আয়ে যোগ করতে চান?","Add this amount to income?")}</p>${btn('declineSalary',L('না','No'))}`,async()=>{
   if(owner!==uid)throw Error('Account changed.')
-  if(tx.some(t=>t.date===d.date&&t.category_id===category.id&&t.amount===+d.amount)&&!confirm('Similar salary found. Add another?'))throw Error('Not added.')
-  await change([],[prepareEntry(uid,{...d,title:'Salary'},category,null,op,'salary')])
+  if(tx.some(t=>t.date===d.date&&t.category_id===category.id&&t.amount===+d.amount)&&!confirm(L('একই রকম আয় আছে। আবার যোগ করবেন?','Similar income found. Add another?')))throw Error('Not added.')
+  await change([],[prepareEntry(uid,{...d,title:salary?'Salary':'Money received'},category,null,op,salary?'salary':'sms')])
   done()
- },'হ্যাঁ · Yes',true)
+ },L('হ্যাঁ','Yes'),true)
  $('edit').querySelector('[data-a="declineSalary"]').onclick=()=>{done();$('modal').close();toast('Not added.')}
 }
-function checkSalary(){
- if(!window.HishabPhone||cloud||recovered||!tx||$('modal').open)return
+function checkSalary(manual=false){
+ if(!window.HishabPhone?.next||(!cloud&&sessionStorage.hishab==='cloud')||recovered||!tx||$('modal').open)return
  const raw=window.HishabPhone.next()
- if(raw)salaryOffer(JSON.parse(raw),true)
+ if(raw)salaryOffer(JSON.parse(raw),true);else if(manual===true)toast(L('কোনো প্রস্তাব বাকি নেই','No pending alerts'))
 }
 function receiptDialog(){
  modal('Scan a receipt',`<p>Read on this device. No photo upload.</p>
@@ -306,11 +382,11 @@ function receiptDialog(){
 function smsDialog(){
  modal('Import SMS',`<p>Paste a completed payment. Remove account numbers and codes. Only reviewed fields are saved.</p>
  <textarea aria-label="Payment SMS" name="notice" rows="5" maxlength="1000" required placeholder="Salary credited BDT 25,000 on 19/12/2026"></textarea>
- ${window.HishabPhone?btn('phoneSetup','Automatic salary alerts')+btn('phoneReview','Pending alerts'):'<small>Paste a payment message for review. Never paste a PIN or OTP.</small>'}`,f=>{
+ ${window.HishabPhone?.settings?btn('phoneSetup','Credit alerts')+btn('phoneReview','Pending alerts'):L('কাউকে পিন বা ওটিপি দেবেন না।','Never paste a PIN or OTP.')}`,f=>{
   const d=payment(f.get('notice'),today)
   $('edit').elements.notice.value=''
   const cat=d.income?cats.find(c=>c.name==='Other Income'):predict(d.title,cats,tx)
-  later(()=>d.salary?salaryOffer(d):review([{...d,category_id:cat?.type===(d.income?'income':'expense')?cat.id:''}],'sms'))
+  later(()=>d.income?salaryOffer(d):review([{...d,category_id:cat?.type===(d.income?'income':'expense')?cat.id:''}],'sms'))
  },'Review SMS',true)
 }
 let shownFamily=null
@@ -497,9 +573,17 @@ async function submit(s,source='text'){
  $('answer').innerHTML=esc(query?'Gemini Nano · '+ask(text,ai):ask(text))+btn('dismiss','✕');return
  }
  const items=parse(s,cats,tx,today,day(-1))
+ if(source==='voice'&&/খরচ/.test(s))for(const item of items)if(!item.category_id)item.category_id=cats.find(c=>c.name==='Other Expense')?.id||''
  if(items.length){
   const suggestions=classify(items,cats,ai)
   review(suggestions,source)
+  if(source==='voice'||items.some(i=>!i.amount&&/খরচ/.test(s))){
+   const note=document.createElement('p')
+   note.textContent=(source==='voice'?L('যা শুনেছি: ','Heard: ')+s+' · ':'')+(items.some(i=>!i.amount)?L('কত টাকা খরচ হয়েছে? নিচে অঙ্কটি লিখুন।','How much? Enter the missing amount below.'):L('অঙ্কটি মিলিয়ে নিন।','Check the amount.'))
+   $('edit').prepend(note)
+   const missing=Array.from($('edit').querySelectorAll('input[name=amount]')).find(el=>!el.value)
+   if(missing)missing.focus()
+  }
   if(suggestions!==items)$('modal').querySelector('h2').textContent='Gemini Nano · Review before saving'
  }
 }
@@ -571,7 +655,7 @@ case 'deviceCopy':{
  break
 }
 case 'privacy':
- modal('Privacy & help','<p>Hishab 2.1 · '+(navigator.onLine?'Online':'Offline')+' · '+(cloud?'Cloud wallet':'Device wallet')+'</p>'+ (sessionStorage.hishabLastIssue?'<small>'+esc(sessionStorage.hishabLastIssue)+'</small>':'')+'<p>Device mode stores records in this browser. After sign-in, use Review device copy to copy your own device wallet once. Sign out to access the original. Accounts sync with Firebase. These wallets are separate.</p><p>Optional Gemini Nano runs locally for English commands in supported desktop browsers. Enable for this tab only. The model may require a large download. Bengali uses the local parser. Only your command goes into the model. Totals are computed from your records. Categories and question types are estimated on this device. Check the amount and category before saving. Your browser may send voice to its speech provider.</p><p>Export JSON saves an unencrypted file. Restore copy opens a separate local wallet. Bookmark that copy to return to it.</p>'+btn('revoke','Ask again before voice entry')+btn('health','App health')+btn('feedback','Save feedback file'))
+ modal('Privacy & help','<p>Hishab 2.6 · '+(navigator.onLine?'Online':'Offline')+' · '+(cloud?'Cloud wallet':'Device wallet')+'</p>'+ (sessionStorage.hishabLastIssue?'<small>'+esc(sessionStorage.hishabLastIssue)+'</small>':'')+'<p>Device mode stores records in this browser. After sign-in, use Review device copy to copy your own device wallet once. Sign out to access the original. Accounts sync with Firebase. These wallets are separate.</p><p>Optional Gemini Nano runs locally for English commands in supported desktop browsers. Enable for this tab only. The model may require a large download. Bengali uses the local parser. Only your command goes into the model. Totals are computed from your records. Categories and question types are estimated on this device. Check the amount and category before saving. Your browser may send voice to its speech provider.</p><p>Export JSON saves an unencrypted file. Restore copy opens a separate local wallet. Bookmark that copy to return to it.</p>'+btn('revoke','Ask again before voice entry')+btn('health','App health')+btn('feedback','Save feedback file'))
  break
 case 'revoke':localStorage.removeItem('voiceConsent');$('modal').close();toast('Voice prompt reset.');break
 case 'health':{
@@ -585,8 +669,8 @@ case 'feedback':
  break
 case 'receipt':receiptDialog();break
 case 'notice':smsDialog();break
-case 'phoneSetup':window.HishabPhone?.settings();break
-case 'phoneReview':$('modal').close();checkSalary();break
+case 'phoneSetup':$('modal').close();window.HishabPhone?.settings();break
+case 'phoneReview':$('modal').close();checkSalary(true);break
 case 'family':await showFamily();break
 case 'clearGroup':case 'openGroup':case 'addPerson':case 'shareBill':case 'familyFile':case 'removePerson':manageFamily(a,v);break
 case 'reminder':
@@ -621,8 +705,10 @@ case 'restore':{
  case 'dismiss':$('answer').textContent='';break
  case 'ask':$('say').value=b.textContent;submit(b.textContent);break
  case 'example':$('say').value='Lunch 200';submit('Lunch 200');break
- case 'cat':modal(v,timeline(ranked(range()).find(r=>r[0]===v)[2]));break
- case 'wallet':modal(v,timeline(tx.filter(t=>wallet(t)===v)));break
+ case 'budgetPart':{const group=ranked(byMonth(month)).find(r=>r[0]===v);if(group)modal(v,timeline(group[2]));break}
+ case 'pocketOut':case 'pocketIn':review([{date:today,wallet:v==='Unassigned'?'Cash':v,category_id:a==='pocketIn'?cats.find(c=>c.type==='income')?.id:''}]);break
+ case 'cat':modal(v,timeline(ranked(page==='Trends'?byMonth(month):range()).find(r=>r[0]===v)[2]));break
+ case 'wallet':modal(v,purse(v)+timeline(tx.filter(t=>wallet(t)===v)));break
  case 'edit':review([tx.find(t=>t.id===v)]);break
  case 'add':case 'income':review([{date:today,category_id:a==='income'?cats.find(c=>c.type==='income')?.id:''}]);break
  case 'delete':if(editing?.id===v&&confirm('Delete this transaction?')){
@@ -735,7 +821,7 @@ case 'budget':{const previous={...user},original=cats.slice();modal('Monthly lim
  const items=page==='Trends'?byMonth(month):filter?tx.filter(t=>t.date===filter):range()
  const lines=[['Date','Description','Amount','Type','Category','Wallet'],...items.map(t=>[t.date,t.title,t.amount,t.type,t.category_name,wallet(t)])]
  download('\ufeff'+lines.map(r=>r.map(x=>'"'+String(x).replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv','Hishab-'+today+'.csv');break}
- case 'voice':case 'text':$('modal').close();$('say').focus();if(a==='voice')$('mic').click();break
+ case 'voice':case 'text':$('modal').close();page='Overview';render();$('say').focus();if(a==='voice')$('mic').click();break
  }
 })
 $('plus').onclick=()=>modal('Quick entry',['add','income','voice','text'].map((k,i)=>btn(k,['− Expense','＋ Income','Voice entry','Type or ask'][i],'','line')).join(''))
@@ -744,14 +830,25 @@ $('prompt').onsubmit=e=>{e.preventDefault();submit($('say').value)}
 $('theme').onclick=()=>localStorage.setItem('hishab-dark',document.body.classList.toggle('dark'))
 document.body.classList.toggle('dark',localStorage.getItem('hishab-dark')==='true')
 $('mic').onclick=()=>{
+ if(window.HishabPhone?.speak){
+  if(!localStorage.voiceConsent){if(!confirm(L('ফোনের ভয়েস সেবা অডিও প্রক্রিয়া করতে পারে। চালু করবেন?','Your phone’s speech service may process audio. Continue?')))return;localStorage.voiceConsent='yes'}
+  const owner=uid
+  window.hishabSpeech=text=>{
+   window.hishabSpeech=null
+   if(owner!==uid||$('modal').open)return
+   if(!text)return toast(L('ভয়েস পাওয়া যায়নি। ফোনের ভয়েস সেবা ও ভাষা দেখুন।','No speech received. Check your phone’s voice service and language.'))
+   $('say').value=text;submit(text,'voice')
+  }
+  window.HishabPhone.speak($('lang').value);return
+ }
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
- if(!Speech)return toast('Voice unavailable here. Type your entry instead.')
- if(!localStorage.voiceConsent){if(!confirm('Your browser may send audio to its speech service. Continue?'))return;localStorage.voiceConsent='yes'}
- const voiceOwner=uid;const r=new Speech();r.lang=$('lang').value;r.onstart=()=>{$('mic').disabled=true;$('say').placeholder='Listening…'}
- r.onend=()=>{$('mic').disabled=false;$('say').placeholder='Record or ask…'}
- r.onerror=()=>toast('Could not hear you. Check microphone access or type instead.')
+ if(!Speech)return toast(L('এই ব্রাউজারে ভয়েস নেই। কিবোর্ডের মাইক ব্যবহার করুন।','Use your keyboard microphone here.'))
+ if(!localStorage.voiceConsent){if(!confirm(L('ব্রাউজার ভয়েস সেবায় অডিও পাঠাতে পারে। চালু করবেন?','Your browser may send audio to its speech service. Continue?')))return;localStorage.voiceConsent='yes'}
+ const voiceOwner=uid;const r=new Speech();r.lang=$('lang').value;r.onstart=()=>{$('mic').disabled=true;$('say').placeholder=L('শুনছি…','Listening…')}
+ r.onend=()=>{$('mic').disabled=false;$('say').placeholder=L('যেমন, বাস ভাড়া ৫০','Record or ask…')}
+ r.onerror=()=>toast(L('মাইক চালু আছে কি না দেখুন। আবার বলুন।','Check your microphone access and try again.'))
  r.onresult=e=>{if(uid!==voiceOwner||$('modal').open)return;$('say').value=e.results[0][0].transcript;submit($('say').value,'voice')}
- r.start()
+ try{r.start()}catch{toast(L('আবার চেষ্টা করুন','Try again'))}
 }
 window.addEventListener('offline',()=>toast(cloud?'Offline · Reconnect to save':'Offline · Device mode'))
 window.addEventListener('online',()=>toast('Back online'))
@@ -763,6 +860,7 @@ if(recovered){
  $('account').onclick=()=>location.assign('./')
  $('classic').hidden=true
 }
+if(window.HishabPhone&&localStorage.phoneCloud==='yes')sessionStorage.hishab='cloud'
 if(!recovered&&sessionStorage.hishab==='cloud'){
  try{
  const service=await connect(),id=await service.restore()
@@ -770,10 +868,25 @@ if(!recovered&&sessionStorage.hishab==='cloud'){
  await openAccount(service,id);plan=user.plan||blankPlan()
  }catch(e){$('view').textContent='Account unavailable. Reconnect and sign in again.';signIn();$('err').textContent=readableError(e)}
 }
+function changeLanguage(){
+ localStorage.uiLang=$('lang').value
+ document.documentElement.lang=bn()?'bn':'en'
+ if(tx&&cats)render()
+ translate()
+}
+$('lang').onchange=changeLanguage
+document.documentElement.lang=bn()?'bn':'en'
 if(recovered||cloud||sessionStorage.hishab!=='cloud')await reload()
 if(window.HishabPhone){
- $('account').hidden=!recovered
+ $('account').hidden=false
  $('classic').hidden=true
- window.addEventListener('salaryalert',checkSalary)
+ let waiting=false
+ window.addEventListener('salaryalert',()=>{
+  if($('modal').open)waiting=true
+  else checkSalary()
+ })
+ $('modal').addEventListener('close',()=>{
+  if(waiting){waiting=false;setTimeout(checkSalary,300)}
+ })
  checkSalary()
 }

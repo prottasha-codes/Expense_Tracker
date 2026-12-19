@@ -1,7 +1,7 @@
-const CACHE_NAME = 'prottasha-expense-pages-finance-21-standard24';
+const CACHE_NAME = 'prottasha-expense-pages-finance-21-visual26';
 const APP_SHELL = [
   './',
-  './index.html', './classic.html', './js/home.js','./js/gemini.js','./js/device-store.js','./js/ledger.js','./js/cloud-store.js', './js/firebase.js', './js/config.js', './js/understand.js', './home.css',
+  './index.html', './classic.html', './js/home.js','./js/language.js','./js/gemini.js','./js/device-store.js','./js/ledger.js','./js/cloud-store.js', './js/firebase.js', './js/config.js', './js/understand.js', './home.css',
   './js/intelligence.js','./js/insights.js','./js/recovery.js','./js/safety.js','./js/pending.js','./js/planner.js','./js/imports.js','./js/family.js','./js/group-store.js',
   ...['coffee','food','ride','grocery','bills','salary'].map(name=>'./art/'+name+'.svg'),
   './styles.css',
