@@ -13,3 +13,8 @@ footer button{font-size:13px}dialog p{color:var(--muted)}.line>span{min-width:0}
 @media(max-width:560px){#tiles{display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin}.tile{flex:0 0 74px;scroll-snap-align:start}.pulse{gap:8px}.pulse b{font-size:12px}.pulse div{min-width:110px}#prompt input{font-size:14px}footer button{padding:7px}}
 @media print{#tiles{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#nano{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:8px 5px 16px;color:#557069;font-size:13px}
+#nano strong{color:#6752ad}
+#nano button{background:#eeeaff;color:#483494;border-radius:20px;padding:6px 14px;font-weight:650}
+#nano button[hidden]{display:none}

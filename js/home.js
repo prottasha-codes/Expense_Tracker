@@ -77,7 +77,7 @@ $('modal').addEventListener('cancel',e=>{if($('edit')?.dataset.busy)e.preventDef
 $('modal').addEventListener('close',()=>{for(const f of $('modal').querySelectorAll('input[type=password],input[name=notice]'))f.value=''})
 function modal(title,content,submit,label='Save'){
  $('modal').innerHTML=`<div class="row"><h2>${esc(title)}</h2><button style="flex:none" data-a="close">✕</button></div><form id="edit">${content}<div class="row">${btn('close','Cancel')}${submit?`<button class="green">${label}</button>`:''}</div><p id="err" role="alert"></p></form>`
- $('edit').onsubmit=async e=>{e.preventDefault();if(!submit||e.target.dataset.busy)return;e.target.dataset.busy='1';const b=e.submitter;if(b)b.disabled=true;try{guard();await submit(new FormData(e.target));$('modal').close();await reload()}catch(error){$('err').textContent=readableError(error)}finally{delete e.target.dataset.busy;if(b)b.disabled=false}}
+ $('edit').onsubmit=async e=>{e.preventDefault();if(!submit||e.target.dataset.busy)return;e.target.dataset.busy='1';const b=e.submitter;if(b)b.disabled=true;try{guard();await submit(new FormData(e.target));$('modal').close();await reload()}catch(error){health.failedActions++;$('err').textContent=readableError(error)}finally{delete e.target.dataset.busy;if(b)b.disabled=false}}
  $('edit').addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true);$('modal').showModal();$('modal').scrollTop=0
 }
 async function reload(){const data=remote||await loadUserData(uid);cats=data.categories;tx=data.transactions;render()}
@@ -181,8 +181,10 @@ function review(items,source='manual'){
  await change(items.filter(t=>t.id),rows)
  },items.length>1?'Confirm all':'Confirm')
 }
-function ask(s){
- const intent=detectIntent(s)
+function ask(s,ai){
+ const intent=ai?.intent||(/surplus|left over after expenses/.test(s)?'net':detectIntent(s))
+ const original=s
+ if(ai&&ai.period!=='unknown')s+=' '+ai.period
  let list=byMonth(month),period='This month'
  if(/last week|গত সপ্তাহ|goto week/.test(s)){list=tx.filter(t=>t.date>=day(-now.getDay()-7)&&t.date<week);period='Last week'}
  else if(/today|আজ|ajke/.test(s)){list=range(0);period='Today'}
@@ -190,9 +192,9 @@ function ask(s){
  else if(/week|সপ্তাহ/.test(s)){list=range(1);period='This week'}
  else if(/last month|গত মাস/.test(s)){list=byMonth(prev);period='Last month'}
  const income=intent==='income'||/income|আয়|আয়|earned/.test(s),type=income?'income':'expense'
- const c=predict(s.replace(/খাবারে|খাবার/g,'food').replace(/income|আয়|আয়|expense|খরচ|this month|today|last week|গত সপ্তাহে|এই মাসে|গত মাসের/g,''),cats,[])
+ const c=(ai&&matchCategory(cats,ai.categories[0]))||predict(original.replace(/খাবারে|খাবার/g,'food').replace(/income|আয়|আয়|expense|খরচ|this month|today|last week|গত সপ্তাহে|এই মাসে|গত মাসের/g,''),cats,[])
  if(c&&!['net','balance','budget'].includes(intent))list=list.filter(t=>t.category_id===c.id)
- const w=wallets.find(k=>s.includes(k.toLowerCase())||s.includes(({bKash:'বিকাশ',Cash:'ক্যাশ',Bank:'ব্যাংক',Nagad:'নগদ'})[k]))
+ const w=wallets.find(k=>k===ai?.wallet)||wallets.find(k=>s.includes(k.toLowerCase())||s.includes(({bKash:'বিকাশ',Cash:'ক্যাশ',Bank:'ব্যাংক',Nagad:'নগদ'})[k]))
  if(w)list=list.filter(t=>wallet(t)===w)
  if(intent==='net')return period+' · Income minus spending · '+money(getSpendingSummary(list).net)
  if(intent==='budget'){
@@ -202,7 +204,7 @@ function ask(s){
  }
  if(intent==='balance')return (w||'All wallets')+' · '+money(walletBalance(tx,plan.opening,w))
  const top=ranked(list)[0]
- if(/compare|তুলনা|তুলনায়|তুলনায়|difference|more than/.test(s)){
+ if(intent==="compare"||/compare|তুলনা|তুলনায়|তুলনায়|difference|more than/.test(s)){
  const amount=m=>sum(byMonth(m).filter(t=>(!c||t.category_id===c.id)&&(!w||wallet(t)===w)),type)
  const diff=amount(month)-amount(prev)
  return (c?.name||type)+' · '+money(amount(month))+' this month vs '+money(amount(prev))+' last month · '+money(Math.abs(diff))+(diff<0?' less':diff?' more':' change')
@@ -212,7 +214,26 @@ function ask(s){
  if(!c&&!w&&intent==='unknown'&&!/খরচ|spent|spend|income|expense|khoroch|খাবার|আয়|আয়/.test(s))return 'Try “Food this month?” or “আজ কত খরচ করেছি?”'
  return [period,w,c?.name||type,money(sum(list,c?.type||type)),list.filter(t=>t.type===(c?.type||type)).length+' entries'].filter(Boolean).join(' · ')+(!c&&!income?'\n'+ranked(list).slice(0,4).map(([k,n])=>k+' '+money(n)).join(' · '):'')
 }
-function submit(s,source='text'){
+import {assistant,classify,matchCategory} from './gemini.js'
+const health={errors:0,failedActions:0,modelFallbacks:0,offlineEvents:0}
+window.addEventListener('error',()=>health.errors++)
+window.addEventListener('unhandledrejection',()=>health.errors++)
+window.addEventListener('offline',()=>health.offlineEvents++)
+function diagnostics(){
+ return {version:9,...health,online:navigator.onLine,model:$('aiState').textContent}
+}
+const nano=assistant(window.LanguageModel,(state,action)=>{
+ if(/fallback|Could not start/.test(state))health.modelFallbacks++
+ $('aiState').textContent=state
+ $('aiSwitch').hidden=!action
+ $('aiSwitch').textContent=action
+})
+let sequence=0
+$('aiSwitch').onclick=()=>{sequence++;nano.toggle()}
+$('say').addEventListener('input',()=>sequence++)
+nano.check()
+async function submit(s,source='text'){
+ const request=++sequence, owner=uid
  const text=norm(s)
  if(/\b(otp|pin|password)\b|ওটিপি|পাসওয়ার্ড/i.test(text)){
   $('say').value='';toast('Do not enter passwords or codes.');return
@@ -223,11 +244,19 @@ function submit(s,source='text'){
   const rows=lastDraft.items.map(x=>({...x}));rows.at(-1).amount=correction
   review(rows,lastDraft.source);return
  }
- if(/\?|কত|তুলনা|সবচেয়ে|সবচেয়ে|compare|balance|how much|where|top |koto|most |total |ব্যালেন্স/.test(text)){
- $('answer').innerHTML=esc(ask(text))+btn('dismiss','✕');return
+ $('answer').textContent=''
+ const ai=nano.enabled&&!/[\u0980-\u09ff]/.test(s)?await nano.infer(text):null
+ if(request!==sequence||owner!==uid||!tx||$('modal').open)return
+ const query=ai&&ai.intent!=='entry'&&!/\d/.test(text)
+ if(query||(!/\d/.test(text)&&/surplus|show me|how (did|much)|spending|savings|budget left|সঞ্চয়|জমেছে/.test(text))||/\?|কত|তুলনা|সবচেয়ে|সবচেয়ে|compare|balance|how much|where|top |koto|most |total |ব্যালেন্স/.test(text)){
+ $('answer').innerHTML=esc(query?'Gemini Nano · '+ask(text,ai):ask(text))+btn('dismiss','✕');return
  }
  const items=parse(s,cats,tx,today,day(-1))
- if(items.length)review(items,source)
+ if(items.length){
+  const suggestions=classify(items,cats,ai)
+  review(suggestions,source)
+  if(suggestions!==items)$('modal').querySelector('h2').textContent='Gemini Nano · Review before saving'
+ }
 }
 function calendar(){
  const d=new Date(viewMonth+'-01T12:00:00'),dates=Array.from({length:new Date(d.getFullYear(),d.getMonth()+1,0).getDate()},(_,i)=>viewMonth+'-'+String(i+1).padStart(2,'0')),values=dates.map(k=>sum(tx.filter(t=>t.date===k)))
@@ -249,11 +278,17 @@ document.addEventListener('click',async e=>{
  review([{title,date:today,wallet:key==='Salary'?'Bank':'Cash',category_id:cats.find(c=>c.name.startsWith(key))?.id}])
  break}
 case 'privacy':
- modal('Privacy & help','<p>Hishab 7 · '+(navigator.onLine?'Online':'Offline')+' · '+(cloud?'Cloud wallet':'Device wallet')+'</p>'+ (sessionStorage.hishabLastIssue?'<small>'+esc(sessionStorage.hishabLastIssue)+'</small>':'')+'<p>Device mode stores records in this browser. Accounts sync with Firebase. These wallets are separate.</p><p>Categories and question types are estimated on this device. Check the amount and category before saving. Your browser may send voice to its speech provider.</p><p>Export JSON saves an unencrypted file. Restore copy opens a separate local wallet. Bookmark that copy to return to it.</p>'+btn('revoke','Ask again before voice entry')+btn('feedback','Save feedback file'))
+ modal('Privacy & help','<p>Hishab 9 · '+(navigator.onLine?'Online':'Offline')+' · '+(cloud?'Cloud wallet':'Device wallet')+'</p>'+ (sessionStorage.hishabLastIssue?'<small>'+esc(sessionStorage.hishabLastIssue)+'</small>':'')+'<p>Device mode stores records in this browser. Accounts sync with Firebase. These wallets are separate.</p><p>Optional Gemini Nano runs locally for English commands in supported desktop browsers. Enable for this tab only. The model may require a large download. Bengali uses the local parser. Only your command goes into the model. Totals are computed from your records. Categories and question types are estimated on this device. Check the amount and category before saving. Your browser may send voice to its speech provider.</p><p>Export JSON saves an unencrypted file. Restore copy opens a separate local wallet. Bookmark that copy to return to it.</p>'+btn('revoke','Ask again before voice entry')+btn('health','App health')+btn('feedback','Save feedback file'))
  break
 case 'revoke':localStorage.removeItem('voiceConsent');$('modal').close();toast('Voice prompt reset.');break
+case 'health':{
+ const h=diagnostics()
+ modal('App health','<p>This tab only · no data sent</p><p>'+esc(h.model)+'</p><p>Unexpected errors · '+h.errors+'<br>Failed form actions · '+h.failedActions+'<br>Model fallbacks · '+h.modelFallbacks+'<br>Offline events · '+h.offlineEvents+'</p>'+btn('report','Save diagnostics'))
+ break
+}
+case 'report':download(JSON.stringify(diagnostics(),null,2),'application/json','Hishab-health.json');break
 case 'feedback':
- modal('Pilot feedback','<p>No account or transaction details are included. Leave out private information.</p>'+field('What worked or needs improvement?','comment','','text','required maxlength="500"'),f=>download(JSON.stringify({version:7,comment:f.get('comment')}),'application/json','Hishab-feedback.json'),'Download')
+ modal('Pilot feedback','<p>No account or transaction details are included. Leave out private information.</p>'+field('What worked or needs improvement?','comment','','text','required maxlength="500"'),f=>download(JSON.stringify({version:9,comment:f.get('comment')}),'application/json','Hishab-feedback.json'),'Download')
  break
 case 'notice':{
  modal('Review a payment notice','<p>Paste only the amount and payment description. Never paste a PIN or OTP. No inbox access.</p><label>Amount with currency<input name="notice" autocomplete="off" placeholder="BDT 120.00 at cafe" maxlength="400" required></label>',f=>{
