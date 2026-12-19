@@ -50,7 +50,7 @@ export function renderDonutChart(
       (item) => `
       <button type="button" class="legend-item legend-btn" data-cat-id="${escapeHtml(item.categoryId)}">
         <span class="legend-dot" style="background:${item.color}"></span>
-        <span class="legend-name">${item.icon} ${escapeHtml(item.categoryName)}</span>
+        <span class="legend-name">${escapeHtml(item.icon)} ${escapeHtml(item.categoryName)}</span>
         <span class="legend-val">${item.percentage}%</span>
       </button>`
     )

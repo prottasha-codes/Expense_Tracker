@@ -342,7 +342,7 @@ function renderTxRows(container, list) {
       return `
         <div class="tx-row">
           <div class="tx-left">
-            <div class="tx-icon" style="background:${cat.color}22; border:1px solid ${cat.color}55;">${cat.icon}</div>
+            <div class="tx-icon" style="background:${cat.color}22; border:1px solid ${cat.color}55;">${escapeHtml(cat.icon)}</div>
             <div style="min-width:0;">
               <div class="tx-title">${escapeHtml(tx.title)}</div>
               <div class="tx-meta">${escapeHtml(tx.category_name)} • ${tx.date}${tx.note ? ` • ${escapeHtml(tx.note)}` : ''}</div>
@@ -418,7 +418,7 @@ function renderBudgetsView(budgetStatus) {
         <div class="budget-card">
           <div class="budget-card-top">
             <div>
-              <strong>${cat.icon} ${escapeHtml(cat.name)}</strong>
+              <strong>${escapeHtml(cat.icon)} ${escapeHtml(cat.name)}</strong>
               <div class="tx-meta">
                 Spent ${formatMoney(cat.spent)} of ${formatMoney(cat.budget)}
                 ${cat.budget > 0 ? `(${cat.pct}% • ${cat.remaining >= 0 ? `${formatMoney(cat.remaining)} left` : `Over by ${formatMoney(Math.abs(cat.remaining))}`})` : '(No limit set)'}
@@ -454,7 +454,7 @@ function renderTransactionsView() {
   const catSelect = $('tx-filter-cat');
   const prevCat = catSelect.value;
   catSelect.innerHTML = `<option value="all">${(I18N[state.lang] || I18N.en).allCategories}</option>` +
-    state.categories.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join('');
+    state.categories.map((c) => `<option value="${c.id}">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`).join('');
   if (prevCat) catSelect.value = prevCat;
 
   const q = $('tx-search').value.trim().toLowerCase();
@@ -527,7 +527,7 @@ function renderReportsView() {
       .map(
         (c) => `
       <tr>
-        <td>${c.icon} ${escapeHtml(c.categoryName)}</td>
+        <td>${escapeHtml(c.icon)} ${escapeHtml(c.categoryName)}</td>
         <td><span class="tx-amount ${c.type}">${c.type}</span></td>
         <td>${c.count}</td>
         <td><strong>${formatMoney(c.total)}</strong></td>
@@ -555,7 +555,7 @@ function renderSettingsView() {
       (c) => `
       <div class="tx-row">
         <div class="tx-left">
-          <div class="tx-icon" style="background:${c.color}22; border:1px solid ${c.color}55;">${c.icon}</div>
+          <div class="tx-icon" style="background:${c.color}22; border:1px solid ${c.color}55;">${escapeHtml(c.icon)}</div>
           <div>
             <div class="tx-title">${escapeHtml(c.name)}</div>
             <div class="tx-meta">${c.type}${c.type === 'expense' ? ` • Budget: ${formatMoney(c.monthly_budget || 0)}` : ''}</div>
@@ -602,7 +602,7 @@ function populateModalCategories(type, selectedId = null) {
   const list = state.categories.filter((c) => c.type === type);
   const sel = $('tx-category');
   sel.innerHTML = list
-    .map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`)
+    .map((c) => `<option value="${c.id}">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`)
     .join('');
   if (selectedId && list.some((c) => c.id === selectedId)) {
     sel.value = selectedId;

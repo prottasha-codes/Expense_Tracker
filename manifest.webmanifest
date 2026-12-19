@@ -1,7 +1,7 @@
 {
-  "name": "Expense Tracker Pro",
-  "short_name": "ExpenseTracker",
-  "description": "Offline expense tracking, budgets and reports stored in this browser.",
+  "name": "Hishab · Expense Tracker",
+  "short_name": "Hishab",
+  "description": "Track expenses locally or sign in to sync your wallet across devices.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

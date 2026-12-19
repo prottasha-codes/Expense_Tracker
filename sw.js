@@ -1,7 +1,7 @@
-const CACHE_NAME = 'prottasha-expense-pages-v1';
+const CACHE_NAME = 'prottasha-expense-pages-v5';
 const APP_SHELL = [
   './',
-  './index.html',
+  './index.html', './classic.html', './js/home.js', './js/firebase.js', './js/config.js', './js/understand.js', './home.css',
   './styles.css',
   './manifest.webmanifest',
   './js/idb.js',
@@ -71,3 +71,4 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+

@@ -236,3 +236,14 @@ export async function clearSyncQueue(userId) {
     tx.onerror = () => { db.close(); reject(tx.error); };
   });
 }
+
+export async function batch(rows,remove){
+ const db=await openOfflineDb();
+ return new Promise((resolve,reject)=>{
+  const tr=db.transaction('transactions','readwrite'), store=tr.objectStore('transactions');
+  tr.oncomplete=()=>{db.close();resolve()};
+  tr.onabort=()=>{db.close();reject(tr.error)};
+  for(const id of remove)store.delete(id);
+  for(const row of rows)store.put(row);
+ })
+}

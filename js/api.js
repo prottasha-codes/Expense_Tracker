@@ -17,7 +17,7 @@ import {
   clearSyncQueue
 } from './idb.js';
 
-const DEFAULT_LOCAL_CATEGORIES = [
+export const DEFAULT_LOCAL_CATEGORIES = [
   { name: 'Food & Dining', type: 'expense', color: '#f97316', icon: '🍽️', monthly_budget: 6000 },
   { name: 'Groceries', type: 'expense', color: '#eab308', icon: '🛒', monthly_budget: 8000 },
   { name: 'Transport', type: 'expense', color: '#3b82f6', icon: '🚌', monthly_budget: 3500 },
@@ -528,3 +528,4 @@ export function computeLocalReport(transactions, categories, startDate, endDate)
     transactions: inPeriod
   };
 }
+
