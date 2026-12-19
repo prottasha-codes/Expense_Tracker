@@ -11,7 +11,7 @@ const examples=[
 'movie entertainment netflix cinema সিনেমা বিনোদন',
 'other অন্যান্য','salary beton betan বেতন স্যালারি','freelance freelancing ফ্রিল্যান্স','business ব্যবসা','gift bonus বোনাস উপহার','income received earned আয় আয় পেলাম পেয়েছি'];
 const names=['Food','Groceries','Transport','Bills','Housing','Shopping','Health','Education','Entertainment','Other Expense','Salary','Freelance','Business','Gift','Other Income'];
-export function norm(s){return s.toLowerCase().normalize('NFC').replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/(\d),(?=\d{3}\b)/g,'$1')}
+export function norm(s){return s.toLowerCase().normalize('NFC').replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/\b(?:\d{1,2}(?:,\d{2})+,\d{3}|\d{1,3}(?:,\d{3})+)\b/g,n=>n.replaceAll(',',''))}
 function grams(w){return new Set(('^'+w+'$').split('').slice(1).map((_,i)=>('^'+w+'$').slice(i,i+2)))}
 export function predict(text,cats,history=[]){
  const words=norm(text).split(/[^\p{L}\p{M}]+/u).filter(Boolean), scores=new Map();
@@ -34,11 +34,17 @@ export function predict(text,cats,history=[]){
  return scores.get(best)>=.64?best:null
 }
 export function parse(input,cats,history,today,yesterday){
+ const segments=norm(input).split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/i)
+ const dates=/yesterday|গতকাল|কালকে|gotokal|today|আজ|ajke|\d{4}-\d\d-\d\d/i
+ if(segments.filter(p=>dates.test(p)).length>1){
+  return norm(input).split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/i).filter(p=>p.trim()).flatMap(p=>parse(p,cats,history,today,yesterday))
+ }
  const model=categoryModel(cats,history,names,examples)
  const raw=norm(input).trim().replace(/(\d+)\s*(?:হাজার|hajar|thousand)/g,(_,n)=>String(+n*1000)).replace(/(?:দুইশো|দুইশ|দুই শত)/g,'200').replace(/পঞ্চাশ/g,'50').replace(/ত্রিশ/g,'30'), date=raw.match(/\d{4}-\d\d-\d\d/)?.[0]||(/yesterday|গতকাল|কালকে|gotokal|^কাল\s|^kal\s/.test(raw)?yesterday:today);
  let s=raw.replace(/^(কাল|kal)\s+/,'').replace(/\d{4}-\d\d-\d\d|today|yesterday|আজকে|আজ|গতকাল|কালকে|ajke|gotokal/g,'').trim();
  const parts=s.split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/).filter(x=>x.trim());
  return parts.flatMap(p=>{
+ p=p.replace(/^\s*\d{1,3}\s+(?=[^\d]+?\s+(?:for|total|মোট)\s*(?:৳|tk|bdt)?\s*\d)/i,'')
  const numbers=[...p.matchAll(/\d+(?:\.\d+)?/g)];
  if(numbers.length>1){
  const first=/^\s*(?:৳|tk|taka|আমি|i spent|spent)?\s*\d/.test(p);

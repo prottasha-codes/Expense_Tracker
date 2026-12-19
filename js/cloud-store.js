@@ -1,4 +1,4 @@
-import {checkedEntries,checkBudget,checkPlan} from './ledger.js'
+import {minor,checkedEntries,checkBudget,checkPlan} from './ledger.js'
 
 // The injected SDK is also used against the local Firestore emulator.
 export function cloudStore(root,doc,run) {
@@ -12,7 +12,12 @@ export function cloudStore(root,doc,run) {
         const rows=current.map(s=>s.exists()?{...s.data(),id:s.id}:undefined)
         for(const {id,next} of checkedEntries(uid,rows,before,after)){
           const ref=refs[ids.indexOf(id)]
-          if(next)t.set(ref,next)
+          if(next){
+            const row={...next,amountMinor:next.amountMinor??minor(next.amount)}
+            if(!row.wallet){row.wallet='';row.source='legacy'}
+            if(!current[ids.indexOf(id)].exists())row.createdBy??=uid
+            t.set(ref,row)
+          }
           else t.delete(ref)
         }
       })

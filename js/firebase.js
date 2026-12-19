@@ -47,3 +47,12 @@ export function watch(uid,receive,error){
  return ()=>subscriptions.forEach(stop=>stop());
 }
 export const email=()=>auth.currentUser?.email||'';
+
+import {copyWallet} from './safety.js'
+export function migrate(proposal){
+ const parent=root(proposal.uid)
+ return copyWallet(parent,doc,fn=>runTransaction(db,fn),proposal)
+}
+
+import {groups} from './group-store.js'
+export const family=groups(db,{doc,collection,runTransaction,getDocsFromServer,getDocFromServer},()=>auth.currentUser.uid)

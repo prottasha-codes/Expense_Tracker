@@ -18,3 +18,8 @@ footer button{font-size:13px}dialog p{color:var(--muted)}.line>span{min-width:0}
 #nano strong{color:#6752ad}
 #nano button{background:#eeeaff;color:#483494;border-radius:20px;padding:6px 14px;font-weight:650}
 #nano button[hidden]{display:none}
+
+#chips button[data-a="family"],#chips button[data-a="receipt"],#chips button[data-a="notice"]{color:var(--text);border:1px solid #30ad8b66;font-weight:650}
+dialog textarea{display:block;width:100%;box-sizing:border-box;font:inherit;padding:12px;border:1px solid #789a8d;border-radius:12px;background:transparent;color:inherit;resize:vertical;margin:8px 0}
+dialog code{overflow-wrap:anywhere;user-select:all}
+dialog input[type=file]{max-width:100%;box-sizing:border-box}
