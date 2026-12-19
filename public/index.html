@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10b981" />
+  <title>Expense Tracker Pro — Simple Offline & Cloud PWA</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Auth / Entry View -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-row">
+        <img src="/icons/icon.svg" alt="Expense Tracker" class="brand-logo" />
+        <div>
+          <h1 class="brand-title">Expense Tracker Pro</h1>
+          <p class="brand-sub" data-i18n="authSubtitle">Simple, private & offline-first personal finance</p>
+        </div>
+      </div>
+
+      <button id="btn-local-mode" class="btn btn-primary btn-block" type="button" style="margin-bottom:8px;">
+        📱 <span data-i18n="useLocalDevice">Use Privately on This Device (No Login)</span>
+      </button>
+      <p class="brand-sub" style="text-align:center; margin-bottom:6px;" data-i18n="localDeviceHint">
+        All data stays 100% on your own phone/PC — zero account needed
+      </p>
+
+      <div class="divider-or"><span data-i18n="orCloudSync">OR SYNC ACROSS DEVICES</span></div>
+
+      <div class="auth-tabs">
+        <button id="tab-login" class="auth-tab active" type="button" data-i18n="signIn">Sign In</button>
+        <button id="tab-register" class="auth-tab" type="button" data-i18n="createAccount">Create Account</button>
+      </div>
+
+      <form id="auth-form">
+        <div id="register-fields" class="hidden">
+          <div class="form-group">
+            <label for="auth-name" data-i18n="fullName">Full Name</label>
+            <input id="auth-name" class="input" type="text" placeholder="e.g. Ayesha Rahman" />
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="form-group">
+              <label for="auth-currency" data-i18n="currency">Currency</label>
+              <select id="auth-currency" class="select">
+                <option value="BDT">BDT (৳)</option>
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="INR">INR (₹)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="auth-salary" data-i18n="monthlySalary">Monthly Salary</label>
+              <input id="auth-salary" class="input" type="number" min="0" step="100" placeholder="0" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="auth-email" data-i18n="email">Email</label>
+          <input id="auth-email" class="input" type="email" required placeholder="you@example.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="auth-password" data-i18n="password">Password</label>
+          <input id="auth-password" class="input" type="password" required minlength="6" placeholder="Minimum 6 characters" />
+        </div>
+
+        <button id="auth-submit" class="btn btn-secondary btn-block" type="submit" data-i18n="signIn">Sign In</button>
+      </form>
+
+      <div id="auth-error" class="auth-error hidden"></div>
+    </div>
+  </section>
+
+  <!-- Main App Shell -->
+  <section id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div>
+        <div class="brand-row">
+          <img src="/icons/icon.svg" alt="Expense Tracker" class="brand-logo" />
+          <div>
+            <h1 class="brand-title">Expense Tracker</h1>
+            <p id="sidebar-user" class="brand-sub"></p>
+          </div>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-btn active" data-view="dashboard" type="button">📊 <span data-i18n="dashboard">Dashboard</span></button>
+          <button class="nav-btn" data-view="budgets" type="button">🎯 <span data-i18n="budgets">Budgets & Alerts</span></button>
+          <button class="nav-btn" data-view="transactions" type="button">💳 <span data-i18n="transactions">Transactions</span></button>
+          <button class="nav-btn" data-view="reports" type="button">📈 <span data-i18n="reports">Reports</span></button>
+          <button class="nav-btn" data-view="settings" type="button">⚙️ <span data-i18n="settings">Settings</span></button>
+        </nav>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="btn-logout-side" class="btn btn-secondary btn-block" type="button" data-i18n="logout">Switch / Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h2 id="view-heading" data-i18n="dashboard">Dashboard</h2>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="status-pill" class="status-pill">
+            <span class="status-dot"></span>
+            <span id="status-text">Online • Synced</span>
+          </span>
+          <button id="btn-alerts-perm" class="btn btn-secondary no-print" type="button" title="Enable browser budget alerts">🔔</button>
+          <button id="btn-sync" class="btn btn-secondary no-print" type="button">🔄 <span data-i18n="syncNow">Sync</span></button>
+          <button id="btn-install" class="btn btn-secondary hidden no-print" type="button">📲 <span data-i18n="installApp">Install App</span></button>
+          <button id="btn-lang" class="btn btn-secondary no-print" type="button">EN / বাংলা</button>
+          <button id="btn-theme" class="btn btn-secondary no-print" type="button">🌓</button>
+          <button id="btn-add-tx" class="btn btn-primary no-print" type="button">+ <span data-i18n="addTransaction">Add Expense / Income</span></button>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- Motivation & Overspending Alert Banner -->
+        <div id="inspiration-banner" class="alert-banner">
+          <div>
+            <strong id="banner-title">On Track!</strong>
+            <div id="banner-text" style="font-size:0.9rem; margin-top:4px; color:var(--text);"></div>
+          </div>
+          <button id="btn-banner-budgets" class="btn btn-secondary no-print" type="button" data-i18n="budgets">Budgets</button>
+        </div>
+
+        <!-- Dashboard View -->
+        <div id="view-dashboard" class="view-pane">
+          <!-- Interactive Quick-Add Chips -->
+          <div class="quick-chips no-print">
+            <button class="chip-btn" data-quick-title="Coffee & Snacks" data-quick-cat="Food & Dining" type="button">☕ + Coffee</button>
+            <button class="chip-btn" data-quick-title="Lunch" data-quick-cat="Food & Dining" type="button">🍽️ + Lunch</button>
+            <button class="chip-btn" data-quick-title="Commute / Ride" data-quick-cat="Transport" type="button">🚌 + Transport</button>
+            <button class="chip-btn" data-quick-title="Groceries" data-quick-cat="Groceries" type="button">🛒 + Groceries</button>
+            <button class="chip-btn" data-quick-title="Monthly Salary" data-quick-cat="Salary" data-quick-type="income" type="button">💼 + Salary</button>
+          </div>
+
+          <div class="cards-grid">
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="monthIncome">This Month Income</div>
+              <div id="dash-income" class="stat-value income">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="monthExpense">This Month Expense</div>
+              <div id="dash-expense" class="stat-value expense">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="safeDailySpend">Safe Daily Spend Left</div>
+              <div id="dash-safe-daily" class="stat-value neutral">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="budgetHealth">Budget Discipline</div>
+              <div id="dash-discipline" class="stat-value">0 / 0</div>
+            </div>
+          </div>
+
+          <div class="panel-grid">
+            <div class="panel">
+              <div class="panel-header">
+                <h3 class="panel-title" data-i18n="expenseByCategory">Expense by Category</h3>
+                <span style="font-size:0.78rem; color:var(--muted);" data-i18n="clickSliceHint">Click a category to inspect</span>
+              </div>
+              <div id="dash-donut"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-header">
+                <h3 class="panel-title" data-i18n="monthlyCashflow">Monthly Cashflow</h3>
+              </div>
+              <div id="dash-bar"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3 class="panel-title" data-i18n="recentTransactions">Recent Transactions</h3>
+              <button id="btn-view-all-tx" class="btn btn-secondary" type="button" data-i18n="viewAll">View All</button>
+            </div>
+            <div id="dash-recent-list" class="tx-list"></div>
+          </div>
+        </div>
+
+        <!-- Budgets & Salary Planner View -->
+        <div id="view-budgets" class="view-pane hidden">
+          <div class="cards-grid">
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="monthlySalary">Monthly Salary</div>
+              <div id="bud-salary" class="stat-value income">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="overallBudget">Monthly Budget Cap</div>
+              <div id="bud-cap" class="stat-value neutral">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="totalExpense">Spent This Month</div>
+              <div id="bud-spent" class="stat-value expense">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="remainingBudget">Remaining Budget</div>
+              <div id="bud-remaining" class="stat-value">0</div>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-bottom:18px;">
+            <div class="panel-header">
+              <h3 class="panel-title" data-i18n="salaryAndCapSetup">Monthly Salary & Overall Budget Cap</h3>
+            </div>
+            <form id="budget-salary-form" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
+              <div class="form-group" style="flex:1; min-width:180px; margin-bottom:0;">
+                <label for="bud-input-salary" data-i18n="monthlySalary">Monthly Salary</label>
+                <input id="bud-input-salary" class="input" type="number" min="0" step="100" />
+              </div>
+              <div class="form-group" style="flex:1; min-width:180px; margin-bottom:0;">
+                <label for="bud-input-cap" data-i18n="overallBudget">Monthly Budget Cap (0 = sum of categories)</label>
+                <input id="bud-input-cap" class="input" type="number" min="0" step="100" />
+              </div>
+              <button class="btn btn-primary" type="submit" data-i18n="save">Save</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3 class="panel-title" data-i18n="categoryBudgets">Per-Category Monthly Budgets</h3>
+            </div>
+            <div id="bud-category-list"></div>
+          </div>
+        </div>
+
+        <!-- Transactions View -->
+        <div id="view-transactions" class="view-pane hidden">
+          <div class="panel">
+            <div class="filter-bar">
+              <input id="tx-search" class="input" type="search" placeholder="Search title, note, category..." />
+              <select id="tx-filter-type" class="select">
+                <option value="all" data-i18n="allTypes">All Types</option>
+                <option value="expense" data-i18n="expense">Expense</option>
+                <option value="income" data-i18n="income">Income</option>
+              </select>
+              <select id="tx-filter-cat" class="select">
+                <option value="all" data-i18n="allCategories">All Categories</option>
+              </select>
+              <input id="tx-filter-start" class="input" type="date" />
+              <input id="tx-filter-end" class="input" type="date" />
+            </div>
+            <div id="tx-full-list" class="tx-list"></div>
+          </div>
+        </div>
+
+        <!-- Reports View -->
+        <div id="view-reports" class="view-pane hidden">
+          <div class="panel no-print" style="margin-bottom:18px;">
+            <div class="filter-bar" style="margin-bottom:0; align-items:center;">
+              <select id="rep-preset" class="select">
+                <option value="this-month" data-i18n="thisMonth">This Month</option>
+                <option value="last-month" data-i18n="lastMonth">Last Month</option>
+                <option value="last-3-months" data-i18n="last3Months">Last 3 Months</option>
+                <option value="this-year" data-i18n="thisYear">This Year</option>
+                <option value="all-time" data-i18n="allTime">All Time</option>
+                <option value="custom" data-i18n="customRange">Custom Range</option>
+              </select>
+              <input id="rep-start" class="input" type="date" />
+              <input id="rep-end" class="input" type="date" />
+              <button id="btn-export-csv" class="btn btn-secondary" type="button">⬇️ CSV</button>
+              <button id="btn-print-report" class="btn btn-secondary" type="button">🖨️ <span data-i18n="printReport">Print / PDF</span></button>
+            </div>
+          </div>
+
+          <div class="cards-grid">
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="totalIncome">Total Income</div>
+              <div id="rep-income" class="stat-value income">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="totalExpense">Total Expense</div>
+              <div id="rep-expense" class="stat-value expense">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="avgDailySpend">Daily Avg Spend</div>
+              <div id="rep-daily-avg" class="stat-value neutral">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label" data-i18n="topCategory">Top Expense Category</div>
+              <div id="rep-top-cat" class="stat-value" style="font-size:1.15rem;">—</div>
+            </div>
+          </div>
+
+          <div class="panel-grid">
+            <div class="panel">
+              <div class="panel-header">
+                <h3 class="panel-title" data-i18n="spendingShare">Spending Share</h3>
+              </div>
+              <div id="rep-donut"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-header">
+                <h3 class="panel-title" data-i18n="monthlyCashflow">Monthly Cashflow</h3>
+              </div>
+              <div id="rep-bar"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3 class="panel-title" data-i18n="categoryBreakdown">Category Breakdown</h3>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="report-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="category">Category</th>
+                    <th data-i18n="type">Type</th>
+                    <th data-i18n="count">Txns</th>
+                    <th data-i18n="amount">Amount</th>
+                    <th data-i18n="share">Share</th>
+                  </tr>
+                </thead>
+                <tbody id="rep-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings & Categories View -->
+        <div id="view-settings" class="view-pane hidden">
+          <div class="panel-grid">
+            <div class="panel">
+              <div class="panel-header">
+                <h3 class="panel-title" data-i18n="profileSettings">Profile & Currency</h3>
+              </div>
+              <form id="profile-form">
+                <div class="form-group">
+                  <label for="prof-name" data-i18n="fullName">Full Name</label>
+                  <input id="prof-name" class="input" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="prof-currency" data-i18n="currency">Currency</label>
+                  <select id="prof-currency" class="select">
+                    <option value="BDT">BDT (৳)</option>
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="GBP">GBP (£)</option>
+                    <option value="INR">INR (₹)</option>
+                  </select>
+                </div>
+                <button class="btn btn-primary" type="submit" data-i18n="saveProfile">Save Profile</button>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h3 class="panel-title" data-i18n="addCategory">Add Custom Category</h3>
+              </div>
+              <form id="category-form">
+                <div class="form-group">
+                  <label for="cat-name" data-i18n="categoryName">Category Name</label>
+                  <input id="cat-name" class="input" type="text" required placeholder="e.g. Subscriptions" />
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                  <div class="form-group">
+                    <label for="cat-type" data-i18n="type">Type</label>
+                    <select id="cat-type" class="select">
+                      <option value="expense" data-i18n="expense">Expense</option>
+                      <option value="income" data-i18n="income">Income</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="cat-budget" data-i18n="monthlyBudget">Monthly Budget</label>
+                    <input id="cat-budget" class="input" type="number" min="0" step="100" value="0" />
+                  </div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                  <div class="form-group">
+                    <label for="cat-icon" data-i18n="icon">Icon</label>
+                    <input id="cat-icon" class="input" type="text" value="🏷️" maxlength="4" />
+                  </div>
+                  <div class="form-group">
+                    <label for="cat-color" data-i18n="color">Color</label>
+                    <input id="cat-color" class="input" type="color" value="#10b981" style="height:42px; padding:4px;" />
+                  </div>
+                </div>
+                <button class="btn btn-primary" type="submit" data-i18n="createCategory">Create Category</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3 class="panel-title" data-i18n="manageCategories">Categories</h3>
+              <button id="btn-logout-mobile" class="btn btn-danger" type="button" data-i18n="logout">Switch / Sign Out</button>
+            </div>
+            <div id="settings-cat-list" class="tx-list"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav id="mobile-nav" class="mobile-nav hidden">
+    <button class="active" data-view="dashboard" type="button">📊<br/><span data-i18n="dashboard">Home</span></button>
+    <button data-view="budgets" type="button">🎯<br/><span data-i18n="budgets">Budgets</span></button>
+    <button data-view="transactions" type="button">💳<br/><span data-i18n="transactions">History</span></button>
+    <button data-view="reports" type="button">📈<br/><span data-i18n="reports">Reports</span></button>
+  </nav>
+
+  <!-- Add / Edit Transaction Modal -->
+  <div id="tx-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="panel-header">
+        <h3 id="tx-modal-title" class="panel-title" data-i18n="addTransaction">Add Expense / Income</h3>
+        <button id="btn-close-modal" class="icon-btn" type="button">✕</button>
+      </div>
+
+      <form id="tx-form">
+        <input id="tx-id" type="hidden" />
+        <div class="type-toggle">
+          <button id="type-expense-btn" class="type-pill active-expense" type="button" data-i18n="expense">Expense</button>
+          <button id="type-income-btn" class="type-pill" type="button" data-i18n="income">Income</button>
+        </div>
+
+        <div class="form-group">
+          <label for="tx-amount" data-i18n="amount">Amount</label>
+          <input id="tx-amount" class="input" type="number" step="0.01" min="0.01" required placeholder="0.00" />
+        </div>
+
+        <div class="form-group">
+          <label for="tx-title" data-i18n="title">Title</label>
+          <input id="tx-title" class="input" type="text" required placeholder="e.g. Lunch, Monthly Salary" />
+        </div>
+
+        <div class="form-group">
+          <label for="tx-category" data-i18n="category">Category</label>
+          <select id="tx-category" class="select" required></select>
+        </div>
+
+        <div class="form-group">
+          <label for="tx-date" data-i18n="date">Date</label>
+          <input id="tx-date" class="input" type="date" required />
+        </div>
+
+        <div class="form-group">
+          <label for="tx-note" data-i18n="note">Note (optional)</label>
+          <input id="tx-note" class="input" type="text" placeholder="Any extra details..." />
+        </div>
+
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button id="btn-cancel-modal" class="btn btn-secondary" type="button" data-i18n="cancel">Cancel</button>
+          <button class="btn btn-primary" type="submit" data-i18n="save">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
