@@ -1,7 +1,9 @@
-const CACHE_NAME = 'prottasha-expense-pages-v6';
+const CACHE_NAME = 'prottasha-expense-pages-v8';
 const APP_SHELL = [
   './',
   './index.html', './classic.html', './js/home.js','./js/device-store.js','./js/ledger.js','./js/cloud-store.js', './js/firebase.js', './js/config.js', './js/understand.js', './home.css',
+  './js/intelligence.js','./js/insights.js','./js/recovery.js',
+  ...['coffee','food','ride','grocery','bills','salary'].map(name=>'./art/'+name+'.svg'),
   './styles.css',
   './manifest.webmanifest',
   './js/idb.js',
@@ -46,17 +48,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (request.mode==='navigate' && url.searchParams.has('copy')) { event.respondWith(caches.open(CACHE_NAME).then(cache=>cache.match('./index.html')).then(saved=>saved||fetch(request)));return }
+  if(url.search)return;
   event.respondWith(
     caches.open(CACHE_NAME).then(cache => cache.match(request)).then((cached) => {
       if (cached) {
-        // Stale-while-revalidate for static assets when online
-        fetch(request)
-          .then((response) => {
-            if (response && response.ok) {
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, response));
-            }
-          })
-          .catch(() => {});
         return cached;
       }
       return fetch(request)

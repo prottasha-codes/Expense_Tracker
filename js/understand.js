@@ -1,7 +1,8 @@
+import {categoryModel} from './intelligence.js'
 const examples=[
-'food tea cha chai chicken lunch dinner breakfast coffee burger restaurant biryani rice pizza snacks khabar khabarer dim mach mangsho খাবার খাবারে খাওয়া চা ভাত মুরগি ডিম কফি বিরিয়ানি নাস্তা দুপুরের',
+'food latte cappuccino espresso pasta sandwich snack fish মাছ ডালপুরি ভাত বিরিয়ানি পরোটা নুডলস tea cha chai chicken lunch dinner breakfast coffee burger restaurant biryani rice pizza snacks khabar khabarer dim mach mangsho খাবার খাবারে খাওয়া চা ভাত মুরগি ডিম কফি বিরিয়ানি নাস্তা দুপুরের',
 'groceries grocery bazar bajar vegetables বাজার সবজি চাল ডাল',
-'transport ride uber pathao bus taxi car train rickshaw riksha ricksha cng fuel petrol ভাড়া রিকশা রিকশায় রিক্সা বাস যাতায়াত পরিবহন গাড়ি',
+'transport ride fare ভাড়া রিকশায় ট্রেন মেট্রো metro auto গাড়ি uber pathao bus taxi car train rickshaw riksha ricksha cng fuel petrol ভাড়া রিকশা রিকশায় রিক্সা বাস যাতায়াত পরিবহন গাড়ি',
 'internet wifi bill utility gas electricity recharge বিদ্যুৎ বিল ইন্টারনেট রিচার্জ',
 'rent housing flat বাসাভাড়া বাসাভাড়া ভাড়া বাড়ি',
 'shopping clothes dress shoe shirt কেনাকাটা জামা জুতা',
@@ -33,8 +34,9 @@ export function predict(text,cats,history=[]){
  return scores.get(best)>=.64?best:null
 }
 export function parse(input,cats,history,today,yesterday){
- const raw=norm(input).trim().replace(/(\d+)\s*(?:হাজার|hajar|thousand)/g,(_,n)=>String(+n*1000)).replace(/(?:দুইশো|দুইশ|দুই শত)/g,'200').replace(/পঞ্চাশ/g,'50').replace(/ত্রিশ/g,'30'), date=raw.match(/\d{4}-\d\d-\d\d/)?.[0]||(/yesterday|গতকাল|কালকে|gotokal/.test(raw)?yesterday:today);
- let s=raw.replace(/\d{4}-\d\d-\d\d|today|yesterday|আজকে|আজ|গতকাল|কালকে|ajke|gotokal/g,'').trim();
+ const model=categoryModel(cats,history,names,examples)
+ const raw=norm(input).trim().replace(/(\d+)\s*(?:হাজার|hajar|thousand)/g,(_,n)=>String(+n*1000)).replace(/(?:দুইশো|দুইশ|দুই শত)/g,'200').replace(/পঞ্চাশ/g,'50').replace(/ত্রিশ/g,'30'), date=raw.match(/\d{4}-\d\d-\d\d/)?.[0]||(/yesterday|গতকাল|কালকে|gotokal|^কাল\s|^kal\s/.test(raw)?yesterday:today);
+ let s=raw.replace(/^(কাল|kal)\s+/,'').replace(/\d{4}-\d\d-\d\d|today|yesterday|আজকে|আজ|গতকাল|কালকে|ajke|gotokal/g,'').trim();
  const parts=s.split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/).filter(x=>x.trim());
  return parts.flatMap(p=>{
  const numbers=[...p.matchAll(/\d+(?:\.\d+)?/g)];
@@ -46,8 +48,9 @@ export function parse(input,cats,history,today,yesterday){
  }).map(p=>{
  const amount=p.match(/\d+(?:\.\d+)?/)?.[0]||'';
  const wallet=/bkash|বিকাশ/.test(p)?'bKash':/nagad|নগদে/.test(p)?'Nagad':/bank|ব্যাংক/.test(p)?'Bank':'Cash';
- const title=p.replace(/\d+(\.\d+)?|৳|টাকা|খরচ|করেছি|দিলাম|আমি|দিয়ে|বিকাশ|ব্যাংক|\b(i|spent|paid|on|for|taka|tk|bdt|at|in|diye|korsi|khoroch|ami|cash|bkash|bank|nagad)\b/gi,' ').replace(/\s+/g,' ').trim();
- const cat=predict(title,cats,history);
+ const title=p.replace(/\d+(\.\d+)?|৳|টাকার|টাকা|তারপর|খরচ|করেছি|দিলাম|আমি|দিয়ে|বিকাশ|ব্যাংক|\b(i|spent|paid|on|for|taka|tk|bdt|at|in|diye|korsi|khoroch|ami|cash|bkash|bank|nagad)\b/gi,' ').replace(/\s+/g,' ').trim();
+ const explicit=/বেতন|salary|beton|betan/.test(title)&&!/paid salary|বেতন দিলাম/.test(p)
+ const cat=explicit?cats.find(c=>c.name==='Salary'):title?(model(title)||predict(title,cats,history)):null;
  return {amount,title:title.replace(/[.!]+$/,''),date,wallet,category_id:cat?.id||''}
  })
 }

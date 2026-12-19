@@ -1,4 +1,6 @@
-const DB_NAME = 'prottasha_expense_tracker_pages_v1';
+const copyKey=new URLSearchParams(globalThis.location?.search||'').get('copy')
+export const recovered=/^[a-f0-9-]{36}$/.test(copyKey)
+const DB_NAME = recovered?'hishab-copy-'+copyKey:'prottasha_expense_tracker_pages_v1';
 const DB_VERSION = 1;
 
 export function openOfflineDb() {
