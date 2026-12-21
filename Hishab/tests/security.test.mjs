@@ -51,3 +51,19 @@ test('security: calendar, decimals, wallet, ownership, receipt, legacy edit and 
  }finally{await env.cleanup()}
 })
 
+
+test('Existing legacy planner stays editable without accepting a new invalid planner',async()=>{
+ const env=await initializeTestEnvironment({projectId:'demo-hishab-security',firestore:{host:'127.0.0.1',port:18792,rules:readFileSync('firestore.rules','utf8')}})
+ try {
+  const ref=doc(env.authenticatedContext('legacy').firestore(),'wallets/legacy')
+  const plan={opening:{},regular:[],goals:[],planner52:{pay:35}}
+  await env.clearFirestore()
+  await assertFails(setDoc(ref,{...profile,plan}))
+  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),ref.path),{...profile,plan}))
+  await updateDoc(ref,{name:'Updated',overallBudget:1200})
+  assert.deepEqual((await getDoc(ref)).data().plan,plan)
+  await assertFails(updateDoc(ref,{'plan.planner52.pay':37}))
+  await updateDoc(ref,{'plan.planner52':{pay:25,savings:10,essential:20}})
+  assert.equal((await getDoc(ref)).data().plan.planner52.pay,25)
+ } finally {await env.cleanup()}
+})

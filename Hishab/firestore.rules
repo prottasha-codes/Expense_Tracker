@@ -29,7 +29,7 @@ service cloud.firestore {
     }
     function validPlan(p) {
       let a = p.opening;
-      return p is map && planner521(p) && a is map && p.goals is list && p.regular is list
+      return p is map && a is map && p.goals is list && p.regular is list
         && a.keys().hasOnly(['Cash','Bank','bKash','Nagad'])
         && cash(a.get('Cash',0)) && cash(a.get('Bank',0))
         && cash(a.get('bKash',0)) && cash(a.get('Nagad',0));
@@ -45,7 +45,12 @@ service cloud.firestore {
       function profile(d) {
         return text(d.name) && d.currency.matches('[A-Z]{3}')
           && cash(d.monthlySalary) && cash(d.overallBudget)
-          && (!('plan' in d) || validPlan(d.plan));
+          && (!('plan' in d) || (validPlan(d.plan) && (
+            planner521(d.plan) ||
+            (resource != null && 'plan' in resource.data &&
+              'planner52' in resource.data.plan &&
+              d.plan.planner52 == resource.data.plan.planner52)
+          )));
       }
       // A copy receipt may be added once. Existing receipts may never be replaced.
       function migration(d,changed) {
