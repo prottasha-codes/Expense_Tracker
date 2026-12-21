@@ -85,6 +85,7 @@ test('Page: multi-entry, confirm twice, undo, timeline, wallet, plan and trends'
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
  w.HTMLDialogElement.prototype.close=function(){this.open=false}
  Object.assign(globalThis,{window:w,document:w.document,localStorage:w.localStorage,sessionStorage:w.sessionStorage,FormData:w.FormData})
+ w.localStorage.uiLang='en-US'
  w.LanguageModel={availability:async()=>'available',create:async()=>({destroy(){},prompt:async(s,opts)=>{
    assert.ok(opts.responseConstraint)
    return JSON.stringify({intent:s.includes('surplus')?'net':'entry',period:'this month',wallet:'unknown',categories:['Food']})
@@ -102,7 +103,7 @@ test('Page: multi-entry, confirm twice, undo, timeline, wallet, plan and trends'
  assert.equal((await I.getUserTransactions('a')).length,1)
  for(const p of ['Timeline','Wallets','Plan','Trends','Overview']){
  document.querySelector('[data-a="page"][data-v="'+p+'"]').click()
- assert.equal(el('heading').textContent,p)
+ assert.equal(el('heading').textContent,({Overview:'Home',Timeline:'History',Wallets:'Wallets',Plan:'Budget',Trends:'Compare'})[p])
  }
  click('budget');el('edit').elements.cap.value='789';el('edit').requestSubmit();await wait()
  assert.equal((await I.getMeta('localDeviceUser')).overallBudget,789)
@@ -117,7 +118,7 @@ test('Page: multi-entry, confirm twice, undo, timeline, wallet, plan and trends'
  let blob
  URL.createObjectURL=x=>{blob=x;return 'blob:test'}
  w.HTMLAnchorElement.prototype.click=()=>{}
- click('backup');await wait()
+ click('backup');for(let i=0;i<30&&!blob;i++)await wait()
  const file=JSON.parse(await blob.text())
  assert.equal(file.transactions.length,1)
  assert.equal(file.profile.overallBudget,789)
@@ -201,3 +202,22 @@ test('Five simulated users with separate clients, reconnect and isolation',async
 })
 
 
+test('Two clients, fee and transfer commit together and stale plan writes fail',async()=>{
+ const env=await initializeTestEnvironment({projectId:'demo-hishab50',firestore:{host:'127.0.0.1',port:18792,rules:readFileSync('firestore.rules','utf8')}})
+ try{
+  const db=env.authenticatedContext('a').firestore(),other=env.authenticatedContext('a').firestore()
+  const root=id=>doc(db,'wallets',id),remote=doc(other,'wallets','a')
+  const store=cloudStore(root,doc,fn=>runTransaction(db,fn))
+  const before=L.emptyPlan(),next={...before,tools:{debts:[],moves:[{id:'move',from:'Bank',to:'Cash',amount:10000,fee:29,date:'2024-02-29'}],challenges:[]}}
+  await setDoc(root('a'),{name:'Test',monthlySalary:0,currency:'BDT',overallBudget:0,plan:before})
+  await setDoc(doc(root('a'),'categories','food'),cat)
+  const fee=L.prepareEntry('a',draft,cat,null,{id:crypto.randomUUID(),at:new Date().toISOString()})
+  await store.savePlan('a',before,next,fee)
+  assert.deepEqual((await getDoc(remote)).data().plan,next)
+  assert.equal((await getDoc(doc(remote,'transactions',fee.id))).data().amountMinor,29)
+  await store.savePlan('a',before,next,fee)
+  const stale={...fee,id:crypto.randomUUID()}
+  await assert.rejects(store.savePlan('a',before,{...before,regular:['stale']},stale))
+  assert.equal((await getDoc(doc(remote,'transactions',stale.id))).exists(),false)
+ }finally{await env.cleanup()}
+})

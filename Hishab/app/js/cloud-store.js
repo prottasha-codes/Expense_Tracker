@@ -32,11 +32,17 @@ export function cloudStore(root,doc,run) {
         refs.forEach((ref,i)=>t.update(ref,{monthly_budget:request.updates[i].amount}))
       })
     },
-    savePlan(uid,before,next){
+    savePlan(uid,before,next,expense){
       const parent=root(uid)
       return run(async t=>{
         const profile=await t.get(parent)
         checkPlan(profile.data()?.plan,before,next)
+        if(expense){
+          const ref=doc(parent,'transactions',expense.id)
+          const snap=await t.get(ref)
+          const existing=snap.exists()?{...snap.data(),id:expense.id}:undefined
+          for(const row of checkedEntries(uid,[existing],[],[expense]))t.set(ref,row.next)
+        }
         t.update(parent,{plan:next})
       })
     }

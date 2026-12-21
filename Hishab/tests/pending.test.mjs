@@ -36,3 +36,16 @@ test('offline add, edit, delete, interrupted acknowledgement, account isolation 
  }finally{await env.cleanup()}
 })
 
+
+test('weak signal: repeated interrupted acknowledgements keep ordered edits isolated',async()=>{
+ const id='signal67'
+ for(let n=1;n<=20;n++)await enqueue(id,[],[{id:String(n),user_id:id,title:'Tea',amount:n}])
+ const sent=new Map()
+ for(let n=1;n<=10;n++){
+ await assert.rejects(drain(id,async(owner,before,after)=>{sent.set(after[0].id,after[0]);throw Error('offline')}))
+ assert.equal((await list(id)).length,20)
+ }
+ await drain(id,async(owner,before,after)=>sent.set(after[0].id,after[0]))
+ assert.equal(sent.size,20)
+ assert.equal((await list(id)).length,0)
+})

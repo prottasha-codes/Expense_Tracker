@@ -50,6 +50,9 @@ async function withStore(storeName, mode, fn) {
 }
 
 export async function getMeta(key) {
+  if(globalThis.window?.HishabVault&&!recovered&&/^(plan:|pending:|archive:|currentUser$|localDeviceUser$)/.test(key)){
+    const v=await import('./vault.js');await v.ready;return v.rows('meta').find(x=>x.key===key)?.value
+  }
   const row = await withStore('meta', 'readonly', (s) => s.get(key));
   return row ? row.value : null;
 }

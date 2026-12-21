@@ -1,3 +1,4 @@
+import * as vault from './vault.js'
 import {deviceSession,seedIfEmpty} from './device-store.js'
 import {
   generateId,
@@ -196,6 +197,12 @@ export async function updateProfile(userId, patch) {
 }
 
 export async function loadUserData(userId) {
+ if(vault.enabled){
+  await vault.ready
+  const categories=await seedIfEmpty(userId,DEFAULT_LOCAL_CATEGORIES.map(c=>({...c,id:generateId(),user_id:userId,created_at:new Date().toISOString()})))
+  const transactions=vault.rows('transactions').filter(r=>r.user_id===userId&&!r.deleted).sort((a,b)=>(b.date+b.updated_at).localeCompare(a.date+a.updated_at))
+  return {categories,transactions,pendingCount:0}
+ }
   let categories = await getUserCategories(userId);
   if (categories.length === 0) {
     categories = DEFAULT_LOCAL_CATEGORIES.map((c) => ({

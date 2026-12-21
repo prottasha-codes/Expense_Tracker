@@ -33,15 +33,46 @@ export function predict(text,cats,history=[]){
  const best=cats.slice().sort((a,b)=>scores.get(b)-scores.get(a))[0];
  return scores.get(best)>=.64?best:null
 }
+
+const spoken=new Map()
+const units='শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয় দশ এগারো বারো তেরো চৌদ্দ পনেরো ষোলো সতেরো আঠারো উনিশ বিশ একুশ বাইশ তেইশ চব্বিশ পঁচিশ ছাব্বিশ সাতাশ আটাশ ঊনত্রিশ ত্রিশ একত্রিশ বত্রিশ তেত্রিশ চৌত্রিশ পঁয়ত্রিশ ছত্রিশ সাঁইত্রিশ আটত্রিশ ঊনচল্লিশ চল্লিশ একচল্লিশ বিয়াল্লিশ তেতাল্লিশ চুয়াল্লিশ পঁয়তাল্লিশ ছেচল্লিশ সাতচল্লিশ আটচল্লিশ ঊনপঞ্চাশ পঞ্চাশ একান্ন বাহান্ন তিপ্পান্ন চুয়ান্ন পঞ্চান্ন ছাপ্পান্ন সাতান্ন আটান্ন ঊনষাট ষাট একষট্টি বাষট্টি তেষট্টি চৌষট্টি পঁয়ষট্টি ছেষট্টি সাতষট্টি আটষট্টি ঊনসত্তর সত্তর একাত্তর বাহাত্তর তিয়াত্তর চুয়াত্তর পঁচাত্তর ছিয়াত্তর সাতাত্তর আটাত্তর ঊনআশি আশি একাশি বিরাশি তিরাশি চুরাশি পঁচাশি ছিয়াশি সাতাশি আটাশি ঊননব্বই নব্বই একানব্বই বিরানব্বই তিরানব্বই চুরানব্বই পঁচানব্বই ছিয়ানব্বই সাতানব্বই আটানব্বই নিরানব্বই'.normalize('NFC').split(' ')
+units.forEach((word,n)=>spoken.set(word,n))
+for(const [word,n] of Object.entries({দু:2,ছয়:6,নয়:9,এগার:11,বার:12,তের:13,পনের:15,ষোল:16,সতের:17,আঠার:18,কুড়ি:20,পচিশ:25,দেড়:1.5,আড়াই:2.5}))spoken.set(word.normalize('NFC'),n)
+const scales={লাখ:100000,লক্ষ:100000,হাজার:1000,hajar:1000,thousand:1000,শ:100,শো:100,শত:100}
+export function amounts(input){
+ const tokens=input.replace(/([ঀ-৿]+)টাকা/g,(all,w)=>spoken.has(w)?w+" টাকা":all).replace(/([০-৯\d\u0980-\u09ff]+)(শো|শত|শ|হাজার|লাখ)(?=\s|টাকা|$)/gu,(all,w,k)=>spoken.has(w)||/^\d+$/.test(w)?w+' '+k:all)
+ .replace(/(\d)(?=টাকা)/g,'$1 ').replace(/(\d+(?:\.\d+)?)\s*(হাজার|hajar|thousand|লাখ)/g,'$1 $2').split(/(\s+|[,;।!?])/).filter(x=>x.trim()||x.includes('\n'))
+ const out=[]
+ for(let i=0;i<tokens.length;){
+  let j=i,total=0,limit=Infinity
+  const half=tokens[j]==='সাড়ে'.normalize('NFC')||tokens[j]==='সাড়ে'.normalize('NFC')
+  if(half)j++
+  while(j<tokens.length){
+   const w=tokens[j],n=/^\d+(?:\.\d+)?$/.test(w)?Number(w):spoken.get(w)
+   if(n===undefined)break
+   const scale=scales[tokens[j+1]];if(j===i&&!scale&&/^\d/.test(w))break
+   if(scale&&scale<limit){total+=(n+(half&&j===i+1 ? 0.5 : 0))*scale;limit=scale;j+=2;continue}
+   if(n<limit&&(!half||limit!==Infinity)){total+=n;j++}
+   break
+  }
+  const moneyContext=/^[,;।!]$/.test(tokens[j]||'')||/^(টাকা|টাকার|খরচ|taka|tk|bdt)$/.test(tokens[j]||'')||j===tokens.length||limit!==Infinity||input.includes('৳')
+  if(j>i+Number(half)&&moneyContext&&!/^(টা|টি|জন|কাপ|কেজি)$/.test(tokens[j]||'')){out.push(String(total));i=j}
+  else out.push(tokens[i++])
+ }
+ return out.join(' ')
+}
+
+import {dates70} from './focus70.js'
 export function parse(input,cats,history,today,yesterday){
+ input=dates70(input,today)
  const segments=norm(input).split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/i)
  const dates=/yesterday|গতকাল|কালকে|gotokal|today|আজ|ajke|\d{4}-\d\d-\d\d/i
  if(segments.filter(p=>dates.test(p)).length>1){
   return norm(input).split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/i).filter(p=>p.trim()).flatMap(p=>parse(p,cats,history,today,yesterday))
  }
  const model=categoryModel(cats,history,names,examples)
- const raw=norm(input).trim().replace(/(\d+)\s*(?:হাজার|hajar|thousand)/g,(_,n)=>String(+n*1000)).replace(/(?:দুইশো|দুইশ|দুই শত)/g,'200').replace(/পঞ্চাশ/g,'50').replace(/ত্রিশ/g,'30'), date=raw.match(/\d{4}-\d\d-\d\d/)?.[0]||(/yesterday|গতকাল|কালকে|gotokal|^কাল\s|^kal\s/.test(raw)?yesterday:today);
- let s=raw.replace(/^(কাল|kal)\s+/,'').replace(/\d{4}-\d\d-\d\d|today|yesterday|আজকে|আজ|গতকাল|কালকে|ajke|gotokal/g,'').trim();
+ const raw=amounts(norm(input).trim().replace(/(টাকা|খরচ করেছি|খরচ করে ফেলছি)[।.!]+$/,'$1')), date=raw.match(/\d{4}-\d\d-\d\d/)?.[0]||(/yesterday|গতকাল|কালকে|gotokal|^কাল\s|^kal\s/.test(raw)?yesterday:today);
+ let s=raw.replace(/^(কাল|kal)\s+/,'').replace(/\d{4}-\d\d-\d\d|today|yesterday|আজকের|আজকে|আজ|গতকালের|গতকাল|কালকে|ajke|gotokal/g,'').trim();
  const parts=s.split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/).filter(x=>x.trim());
  return parts.flatMap(p=>{
  p=p.replace(/^\s*\d{1,3}\s+(?=[^\d]+?\s+(?:for|total|মোট)\s*(?:৳|tk|bdt)?\s*\d)/i,'')
@@ -54,9 +85,12 @@ export function parse(input,cats,history,today,yesterday){
  }).map(p=>{
  const amount=p.match(/\d+(?:\.\d+)?/)?.[0]||'';
  const wallet=/bkash|বিকাশ/.test(p)?'bKash':/nagad|নগদে/.test(p)?'Nagad':/bank|ব্যাংক/.test(p)?'Bank':'Cash';
- const title=p.replace(/\d+(\.\d+)?|৳|টাকার|টাকা|তারপর|খরচ|করেছি|দিলাম|আমি|দিয়ে|বিকাশ|ব্যাংক|\b(i|spent|paid|on|for|taka|tk|bdt|at|in|diye|korsi|khoroch|ami|cash|bkash|bank|nagad)\b/gi,' ').replace(/\s+/g,' ').trim();
+ const title=p.replace(/করে ফেলেছি|করে ফেলছি|করে ফেললাম|করেছি|করছি|করলাম|হয়েছে|হয়েছে|হলো|আমার|মোট|টাকাই|টাকার|টাকা|[।!]/gu," ").replace(/\d+(\.\d+)?|৳|টাকার|টাকা|তারপর|খরচ|করেছি|দিলাম|আমি|দিয়ে|বিকাশ|ব্যাংক|\b(i|spent|paid|on|for|taka|tk|bdt|at|in|diye|korsi|khoroch|ami|cash|bkash|bank|nagad)\b/gi,' ').replace(/\s+/g,' ').trim();
  const explicit=/বেতন|salary|beton|betan/.test(title)&&!/paid salary|বেতন দিলাম/.test(p)
- const cat=explicit?cats.find(c=>c.name==='Salary'):title?(model(title)||predict(title,cats,history)):null;
- return {amount,title:title.replace(/[.!]+$/,''),date,wallet,category_id:cat?.id||''}
+ const generic=/খরচ/.test(p)&&!/(বাজার|মুদি|সবজি|চাল|ডাল|grocery|groceries)/.test(title)
+ let cat=explicit?cats.find(c=>c.name==='Salary'):title?(model(title)||predict(title,cats,history)):null;
+ if(generic&&(!amount||!title||!cat||cat.name==='Groceries'))cat=null
+ return {amount,title:(title||(/খরচ/.test(p)?'খরচ':'')).replace(/[.!]+$/,''),date,wallet,category_id:cat?.id||''}
  })
 }
+

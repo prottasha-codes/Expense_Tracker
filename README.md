@@ -1,65 +1,78 @@
-# Hishab 2.1
+# Hishab 7.0 RC2
 
-[Open Hishab](https://prottasha-codes.github.io/Expense_Tracker/) · [Web source](Hishab/app) · [Tests](Hishab/tests)
+বাংলা ও ইংরেজিতে আয়, খরচ, ওয়ালেট, বাজেট এবং সঞ্চয়ের হিসাব। Android অ্যাপ ও ওয়েব সংস্করণ একই ফ্রন্টএন্ড ব্যবহার করে।
 
 ## শুরু করুন
 
-1. নিজের ডিভাইসে হিসাব রাখুন অথবা একাধিক ডিভাইসে ব্যবহার করতে সাইন ইন করুন।
-2. লিখুন “চা ২০” বা রসিদের ছবি দিন। টাকার অঙ্ক আর ওয়ালেট দেখে সেভ করুন।
-3. অন্য ডিভাইসে যাওয়ার আগে JSON ব্যাকআপ রাখুন। লোকাল হিসাব ক্লাউডে নেওয়ার আগে সঠিক অ্যাকাউন্ট বেছে নিন।
+- Android 8 বা পরের সংস্করণে সংযুক্ত `release/Hishab-7.0-RC2.apk` খুলুন। Git-এ APK রাখা হয় না। আগের Standard থাকলে প্রথমে JSON ব্যাকআপ নিন এবং Update বাছুন। ইনস্টল আটকে গেলে পুরোনো অ্যাপ মুছবেন না।
+- হোমে খরচ বা আয় বাছুন। অঙ্ক, ওয়ালেট ও তারিখ দেখে সেভ করুন। ব্যালেন্সের নিচে ৭ দিনের গ্রাফ চাপলে সাপ্তাহিক সারাংশ পাবেন।
+- ওয়েবের স্থানীয় প্রিভিউ চালাতে Node.js 22 বা পরের সংস্করণে এই ফোল্ডার থেকে নিচের কমান্ড চালান।
 
-The website accepts pasted payment messages. It cannot read your SMS inbox. The optional Android prototype in Hishab/android runs locally. Family Wallet shares group entries with members. Keep personal entries in your own wallet.
+```powershell
+Set-Location Hishab
+npm start
+```
 
-## Run a practice copy
+Open [local preview](http://127.0.0.1:18334). The preview deliberately disables Firebase and service worker caching. A static deployment should serve the contents of `Hishab/app` over HTTPS. The repository root is not the website.
 
-With Node.js 24 installed, run
+## Source map
 
-    cd Hishab
-    npm ci
-    npm start
+| Path | Purpose |
+| --- | --- |
+| app/index.html, home.css | Main screen and styling |
+| app/js/home.js | Screen rendering and action handlers |
+| app/js/ledger.js, finance.js | Amounts, transfers and totals |
+| app/js/understand.js, rc72.js | Text parsing, spending pace and projections |
+| app/js/safety.js, recovery.js | Wallet copy and backup validation |
+| app/js/device-store.js, cloud-store.js | Device and cloud persistence |
+| app/ocr | Local OCR runtime, language data and licenses |
+| android | Android manifest, Java sources, resources and build script |
+| tests | Node test suites |
+| firestore.rules | Proposed database rules, tested locally only |
+| operator | Separate administrator-only account deletion tools |
 
-Open http://127.0.0.1:8797/ in a separate browser profile. This preview disables live Firebase access.
+Numbered filenames are active feature modules. Keep them with the application. The classic interface is available from the footer.
 
-Start a local Firestore emulator on 127.0.0.1 port 18792 before running npm test in Hishab. The tests load Hishab/firestore.rules locally. The gh-pages branch serves the contents of Hishab/app directly.
+## Run tests
 
----
+From Hishab, install dependencies with `npm ci` and `npm ci --prefix operator`. Start a local Firestore emulator using a compatible JDK in another terminal. Supply your own emulator JAR path.
 
-## Original Node.js and SQLite project
+```powershell
+java -jar C:\tools\firestore-emulator.jar --host 127.0.0.1 --port 18792 --project_id demo-hishab-security
+npm test
+```
 
-The instructions below apply to the older server in the repository root.
+Use a dedicated test emulator. The suites clear test records. No real account or production database is needed.
 
-# Expense Tracker
+## Build Android on Windows
 
-Track spending, set budgets and review monthly trends in English or বাংলা. Use the app offline on one device or sign in to sync across devices.
+Use JDK 21, Android SDK platform 36, compatible SDK build tools and PowerShell. Run from Hishab. Set HISHAB_SIGN privately in the current environment. Keep the keystore outside the project. The script generates a new key if the given file does not exist. A new key cannot update the original installation.
 
-## Run locally
+```powershell
+npm ci
+npm ci --prefix android/bundle
+$Sdk = "$env:LOCALAPPDATA\Android\Sdk"
+.\android\build.ps1 -Tools "$Sdk\build-tools\35.0.0" -Platform "$Sdk\platforms\android-36" -Output "$env:TEMP\HishabBuild73" -Key "$env:USERPROFILE\HishabSigning.p12"
+```
 
-Use Node.js 22.13 or later. The app uses built-in Node.js modules, including SQLite, and needs no package installation.
+Use a fresh output folder for each build. For an existing release, verify the original key is present before building.
 
-From the project directory, run `npm start` and open [localhost:3000](http://localhost:3000). Run `npm test` to check the API and app assets against an in-memory database.
+## Before distributing your own copy
 
-The server listens on all network interfaces by default. Use a trusted network for local testing.
+- Configure your own Firebase client in `app/js/config.js` and review project identifiers in `operator`. The included client settings identify the original project. Never bundle administrator credentials or signing keys.
+- Review Firestore rules, privacy text, support address and account deletion flow before deploying. No cloud deployment runs automatically. Do not run administrator operations on a project you do not own.
+- Standard does not read the SMS inbox. Voice may use the selected speech provider. Saving a suggestion requires review unless an optional automatic paste setting is enabled.
+- Device copies are one-time imports. Custom wallets map into selected standard cloud wallets. Separate names stay on the original device. Keep a JSON backup outside the phone.
+- This is a release candidate. Real-device testing, live account sync and an independent security review are still pending.
 
-## Storage
+## Release checks
 
-- **Device mode** stores records in the current browser using IndexedDB. Export your transactions before clearing browser data.
-- **Account mode** syncs records to SQLite on the server. The local database and signing secret in `data/` are excluded from Git.
+The current app lives in Hishab/. The root Node/SQLite app is retained for existing installations and uses separate storage. Run its tests with node --test tests/api.test.js.
 
-<details>
-<summary>Project structure</summary>
+[Privacy](https://prottasha-codes.github.io/Expense_Tracker/help/privacy.html) · [Terms](https://prottasha-codes.github.io/Expense_Tracker/help/terms.html) · [Support](https://prottasha-codes.github.io/Expense_Tracker/help/support.html) · [Account deletion](https://prottasha-codes.github.io/Expense_Tracker/help/account-deletion.html)
 
-- `package.json` — Scripts (`start`, `test`)
-- `server.js` — Zero-dependency Node.js HTTP server & static PWA host
-- `src/db.js` — Built-in `node:sqlite` schema (`users`, `categories`, `transactions`)
-- `src/auth.js` — `scrypt` password hashing & HMAC-SHA256 session tokens
-- `src/routes.js` — REST API (`/api/auth/*`, `/api/categories`, `/api/transactions`, `/api/sync`, `/api/reports/summary`)
-- `public/index.html` — Responsive PWA shell (Dashboard, Budgets & Alerts, Transactions, Reports, Settings)
-- `public/styles.css` — Dark/Light theme, mobile bottom navigation, print styles
-- `public/manifest.webmanifest` & `public/sw.js` — PWA installability & offline caching
-- `public/js/idb.js` — Offline IndexedDB storage & sync queue
-- `public/js/api.js` — Hybrid local/cloud API, budget alerts & inspiration engine
-- `public/js/charts.js` — Interactive pure SVG Donut & Monthly Bar charts
-- `public/js/app.js` — Main UI controller, quick-add chips, CSV export & EN/বাংলা switcher
-- `tests/api.test.js` — Automated end-to-end API & PWA asset test suite
+Before public release, run a 14-day trial with 10–20 volunteers using synthetic records. Keep Play Protect enabled. Record Android version, build, steps, expected and actual result. Never collect real statements, credentials or backups.
 
-</details>
+- Day 1. Check fresh install and update with an existing test ledger. Compare balances after relaunch. Try Bengali voice entry with a ten-second pause and cancel before saving.
+- Days 2–13. Use two phones with one test account. Add, edit and delete offline, reconnect and check both for missing entries, duplicate IDs or silent overwrites. Restore the same backup twice in a separate test profile.
+- Day 14. Reconcile totals by wallet and date. Stop release for any data mismatch or account leak. Obtain independent security review and written confirmation of free distribution from bdapps.

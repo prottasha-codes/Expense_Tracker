@@ -15,6 +15,7 @@ createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','Content-Security-Policy':"connect-src 'self'; object-src 'none'"})
   res.end(file)
  }catch{res.writeHead(404).end()}
-}).listen(8797,'127.0.0.1',()=>console.log('Device preview at http://127.0.0.1:8797/'))
+}).listen(18334,'127.0.0.1',()=>console.log('Device preview at http://127.0.0.1:18334/'))
+
 
 

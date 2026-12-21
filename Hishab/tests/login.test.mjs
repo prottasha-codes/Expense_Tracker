@@ -22,7 +22,7 @@ test('sign in, cancel, consent, retry and stale preview through the UI with emul
    if(!url.startsWith('fixture:'))return next(url,ctx)
    const code={
     'firebase-app.js':'export function initializeApp(){}',
-    'firebase-auth.js':`export const browserSessionPersistence={},getAuth=()=>({currentUser:{uid:"ui-user",email:"example@example.invalid"}}),setPersistence=async()=>{},createUserWithEmailAndPassword=()=>{},signInWithEmailAndPassword=async()=>({user:{uid:"ui-user"}}),signOut=()=>{},sendPasswordResetEmail=()=>{}`,
+    'firebase-auth.js':`export const EmailAuthProvider={},reauthenticateWithCredential=async()=>{throw Error('Unexpected reauthentication')},browserSessionPersistence={},getAuth=()=>({currentUser:{uid:"ui-user",email:"example@example.invalid"}}),setPersistence=async()=>{},createUserWithEmailAndPassword=()=>{},signInWithEmailAndPassword=async()=>({user:{uid:"ui-user"}}),signOut=()=>{},sendPasswordResetEmail=()=>{}`,
     'firebase-firestore.js':`export * from '${import.meta.resolve('firebase/firestore')}';export const getFirestore=()=>globalThis.testDb`
    }
    if(!code[url.slice(8)])throw Error('Unexpected network dependency')
@@ -36,10 +36,12 @@ test('sign in, cancel, consent, retry and stale preview through the UI with emul
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
   w.HTMLDialogElement.prototype.close=function(){this.open=false}
   Object.assign(globalThis,{window:w,document:w.document,localStorage:w.localStorage,sessionStorage:w.sessionStorage,FormData:w.FormData})
+ w.localStorage.uiLang='en-US'
   Object.defineProperty(navigator,'onLine',{value:true,configurable:true})
   const user=await startLocalOnlySession(),{categories}=await loadUserData(user.id)
   const item=prepareEntry(user.id,{title:'<b>চা</b>',date:'2026-12-19',amount:'20',wallet:'Cash'},categories[0],null,{id:'entry',at:'2026-12-19'})
   await commit(user.id,[],[item])
+  w.HishabPhone={}
   const original=await snapshot(user.id)
   await import('../app/js/home.js')
   const el=id=>document.getElementById(id),click=a=>document.querySelector('[data-a="'+a+'"]').click()
@@ -104,6 +106,32 @@ test('sign in, cancel, consent, retry and stale preview through the UI with emul
   await wait(()=>!el('modal').open)
   assert.equal(await checkAmount(),250)
   assert.equal((await rows()).size,2)
+  const enter=async()=>{
+   click('notice')
+   el('edit').elements.notice.value='Salary received BDT 25,000'
+   el('edit').requestSubmit()
+   await wait(()=>document.querySelector('[data-a="declineSalary"]'))
+  }
+  await enter()
+  assert.match(el('modal').textContent,/example@example.invalid/)
+  click('declineSalary')
+  assert.equal((await rows()).size,2)
+  await enter()
+  el('edit').requestSubmit()
+  await wait(()=>!el('modal').open)
+  const salary=(await rows()).docs.find(r=>r.data().category_name==='Salary').data()
+  assert.equal(salary.amount,25000)
+  assert.equal(salary.type,'income')
+  assert.equal((await rows()).size,3)
+  const service=await import('../app/js/firebase.js')
+  const entry={id:'custom-cloud',name:'Cloud test',icon:'⭐',color:'#148060',user_id:'ui-user',type:'expense',monthly_budget:0,created_at:new Date().toISOString()}
+  await service.writeCats('ui-user',[entry])
+  await service.writeCats('ui-user',[{...entry,name:'Cloud edited'}],entry)
+  const profile=(await service.read('ui-user')).profile
+  await service.savePlan('ui-user',profile.plan,{...profile.plan,limits:{'2026-04':{'custom-cloud':230}}})
+  const other=env.authenticatedContext('ui-user').firestore()
+  assert.equal((await getDoc(doc(other,'wallets/ui-user/categories/custom-cloud'))).data().name,'Cloud edited')
+  assert.equal((await getDoc(doc(other,'wallets/ui-user'))).data().plan.limits['2026-04']['custom-cloud'],230)
  }finally{hooks.deregister();await env.cleanup()}
 })
 

@@ -1,9 +1,18 @@
+import * as vault from './vault.js'
 import {openOfflineDb} from './idb.js'
 import {same} from './ledger.js'
 
 // Each account has its own FIFO. Acknowledge only the exact head just committed.
 async function mutate(uid,edit){
  if(!uid)throw Error('Sign in again.')
+ if(vault.enabled){
+  await vault.ready
+  const key='pending:'+uid
+  if(!edit)return vault.rows('meta').find(r=>r.key===key)?.value||[]
+  let items
+  vault.atomic([['meta',key]],([r],store)=>{items=r?.value||[];if(edit){edit(items);store('meta').put({key,value:items})}})
+  return structuredClone(items)
+ }
  const db=await openOfflineDb()
  try{
   return await new Promise((resolve,reject)=>{
@@ -45,6 +54,17 @@ export async function drain(uid,commit){
 
 // Move an entire reviewed queue in one transaction. Retain both versions for manual review.
 export async function archive(uid,expected){
+ if(vault.enabled){
+  await vault.ready
+  const key='pending:'+uid,history='archive:'+uid
+  let records
+  vault.atomic([['meta',key],['meta',history]],([q,old],store)=>{
+   if(!same(q?.value||[],expected))throw Error('Queue changed')
+   records=[...(old?.value||[]),{at:new Date().toISOString(),items:expected}]
+   store('meta').put({key:history,value:records});store('meta').put({key,value:[]})
+  })
+  return records
+ }
  const db=await openOfflineDb()
  try{
   return await new Promise((resolve,reject)=>{

@@ -1,12 +1,37 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.hishab.local" android:versionCode="1" android:versionName="2.1-preview">
- <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
- <queries><intent><action android:name="android.provider.Telephony.SMS_DELIVER"/></intent></queries>
- <application android:label="Hishab Local" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">
-  <activity android:name=".Main" android:exported="true">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.hishab.local" android:versionCode="73" android:versionName="7.0 RC2">
+ <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+ <uses-permission android:name="android.permission.CAMERA"/>
+ <uses-feature android:name="android.hardware.camera" android:required="false"/>
+ <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+ <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+ <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+ <application android:icon="@drawable/icon" android:label="Hishab" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">
+  <activity android:name=".Main" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:launchMode="singleTask" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+   <intent-filter android:label="Share to Hishab">
+    <action android:name="android.intent.action.SEND"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <data android:mimeType="text/plain"/>
+   </intent-filter>
   </activity>
-  <service android:name=".SalaryListener" android:exported="false" android:label="Hishab salary alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-   <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
-  </service>
+ 
+ <receiver android:name=".QuickWidget" android:exported="false">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/quick_info"/>
+  </receiver>
+  <receiver android:name=".DailyReminder" android:exported="false">
+   <intent-filter>
+    <action android:name="android.intent.action.BOOT_COMPLETED"/>
+    <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+    <action android:name="android.intent.action.TIME_SET"/>
+    <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+   </intent-filter>
+  </receiver>
+ <provider android:name=".StoryImage" android:authorities="org.hishab.local.story" android:exported="false" android:grantUriPermissions="true"/>
  </application>
 </manifest>
+

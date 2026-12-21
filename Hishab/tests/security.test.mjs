@@ -14,6 +14,12 @@ test('security: calendar, decimals, wallet, ownership, receipt, legacy edit and 
  const db=env.authenticatedContext('alice').firestore()
  const root=doc(db,'wallets/alice'),ref=doc(root,'transactions/tea'),cat=doc(root,'categories/food')
  await setDoc(root,profile);await setDoc(cat,category)
+ const plan521={opening:{},goals:[],regular:[],planner52:{pay:28,savings:1500,essential:500}}
+ await updateDoc(root,{plan:plan521})
+ for(const change of [{pay:32},{pay:1.5},{essential:-1},{savings:-50}]){
+  await assertFails(updateDoc(root,{plan:{...plan521,planner52:{...plan521.planner52,...change}}}))
+ }
+ await setDoc(root,profile)
  for(const patch of [{amount:0,amountMinor:0},{amount:-1,amountMinor:-100},{amount:1.999,amountMinor:200},{amountMinor:30},{user_id:'bob'},{createdBy:'bob'},{id:'other'},{wallet:'Fake'},{wallet:''},{title:'  '},{type:'credit'},...['1900-02-29','2025-02-29','2024-02-30','2026-04-31','0000-01-01','2026-13-01'].map(date=>({date}))]){
   await assertFails(setDoc(ref,{...row,...patch}))
  }

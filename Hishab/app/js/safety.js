@@ -1,9 +1,16 @@
+import * as vault from './vault.js'
 import {openOfflineDb} from './idb.js'
-import {emptyPlan,same,minor} from './ledger.js'
+import {emptyPlan,same,minor,extraWallet,wallets} from './ledger.js'
 import {validateBackup} from './recovery.js'
 
 // Do not seed, clear or switch the active wallet while preparing a copy.
 export async function snapshot(uid){
+ if(vault.enabled){
+  await vault.ready
+  const meta=vault.rows('meta'),profile=meta.find(x=>x.key==='localDeviceUser')?.value
+  if(!uid||profile?.id!==uid)throw Error('Device wallet changed')
+  return {profile:{...profile,plan:meta.find(x=>x.key==='plan:'+uid)?.value||emptyPlan()},categories:vault.rows('categories').filter(c=>c.user_id===uid),transactions:vault.rows('transactions').filter(t=>t.user_id===uid&&!t.deleted)}
+ }
  const db=await openOfflineDb()
  try{
   return await new Promise((resolve,reject)=>{
@@ -37,9 +44,35 @@ export async function stableRead(read){
 }
 const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const key=r=>JSON.stringify([r.date,r.type,minor(r.amount),r.wallet||'',r.title.trim().normalize().toLowerCase()])
+export function mappedCopy72(source,targets){
+ const copy=structuredClone(source),plan=copy.profile.plan
+ const map=w=>{
+  if(!extraWallet(w))return w
+  check(Object.hasOwn(targets,w)&&wallets.includes(targets[w]),'Choose every destination wallet.')
+  return targets[w]
+ }
+ const opening={}
+ for(const [name,amount] of Object.entries(plan.opening)){
+  const dest=map(name)
+  check(wallets.includes(dest),'Unknown wallet.')
+  opening[dest]=(minor(opening[dest]||0)+minor(amount))/100
+ }
+ plan.opening=opening
+ for(const row of copy.transactions)if(row.wallet)row.wallet=map(row.wallet)
+ for(const debt of plan.tools?.debts||[]){
+  debt.wallet=map(debt.wallet)
+  for(const payment of debt.payments)payment.wallet=map(payment.wallet)
+ }
+ for(const move of plan.tools?.moves||[]){
+  move.from=map(move.from);move.to=map(move.to)
+  check(move.from!==move.to,'Choose separate wallets for transfer endpoints.')
+ }
+ return copy
+}
 export function preview(local,remote,uid){
  const source=local.profile.id, target=remote.profile
  check(uid&&source?.startsWith('local-')&&/^[-\w]+$/.test(source)&&local.profile.localOnly,'Select your own device wallet.')
+ check(!Object.keys(local.profile.plan?.opening||{}).some(extraWallet)&&!local.transactions.some(t=>extraWallet(t.wallet)),'Device-only wallets cannot be imported to cloud. Keep your local copy.')
  check(local.profile.currency===target.currency,'Different currencies. Keep both wallets separate.')
  const marker='deviceCopy_'+source
  if(Object.hasOwn(target,marker))return {done:true,receipt:target[marker]}
@@ -71,6 +104,17 @@ export function preview(local,remote,uid){
  }
  // A family belongs to the shared ledger, never to the personal account.
  const {family,...personalPlan}=local.profile.plan
+ const remap=id=>mapping.get(id)||id
+ for(const field of ['limits','rangeLimits']){
+  const groups=personalPlan[field]
+  if(!groups)continue
+  personalPlan[field]=Object.fromEntries(Object.entries(groups).map(([period,entries])=>{
+   const mapped=Object.entries(entries).map(([id,v])=>[remap(id),v])
+   check(new Set(mapped.map(([k])=>k)).size===mapped.length,'Two budget categories overlap. No data copied.')
+   return [period,Object.fromEntries(mapped)]
+  }))
+ }
+ if(personalPlan.archivedCats)personalPlan.archivedCats=personalPlan.archivedCats.map(remap)
  if(family)keep.add('device family ledger')
  const patch={lastCopyKey:marker}
  for(const k of ['overallBudget','monthlySalary']){
@@ -78,7 +122,7 @@ export function preview(local,remote,uid){
   else if(local.profile[k]&&local.profile[k]!==target[k])keep.add(k)
  }
  if(!same(personalPlan,emptyPlan())&&!same(personalPlan,target.plan)){
-  if(target.plan==null)patch.plan=personalPlan
+  if(target.plan==null||same(target.plan,emptyPlan()))patch.plan=personalPlan
   else keep.add('opening balances, goals and reminders')
  }
  check(categories.length+transactions.length<=400,'Over 400 new records. Export JSON and keep the device wallet. No partial import.')
@@ -88,10 +132,11 @@ export function preview(local,remote,uid){
 }
 
 // Recheck the profile, category mapping and every destination ID in one transaction.
-export function copyWallet(parent,doc,run,proposal){
+export async function copyWallet(parent,doc,run,proposal){
  const {patch,target,reviewed,marker,categories,transactions}=proposal
  const refs=[...categories.map(c=>doc(parent,'categories',c.id)),...transactions.map(r=>doc(parent,'transactions',r.id))]
- return run(async t=>{
+ const collision=new Error('An entry already exists. No data copied.')
+ try{return await run(async t=>{
   const p=(await t.get(parent)).data()
   check(p,'Account unavailable.')
   if(Object.hasOwn(p,marker))return false
@@ -99,10 +144,17 @@ export function copyWallet(parent,doc,run,proposal){
   const current=await Promise.all(reviewed.map(c=>t.get(doc(parent,'categories',c.id))))
   current.forEach((s,i)=>check(s.exists()&&same({...s.data(),id:s.id},reviewed[i]),'Categories changed. Review again.'))
   const checks=await Promise.all(refs.map(r=>t.get(r)))
-  check(checks.every(s=>!s.exists()),'An entry already exists. No data copied.')
+  if(checks.some(s=>s.exists()))throw collision
   const rows=categories.concat(transactions)
   refs.forEach((r,i)=>t.set(r,rows[i]))
   t.update(parent,patch)
   return true
- })
+ })}catch(error){
+  if(error!==collision)throw error
+  // A concurrent import may have completed between the parent and row reads.
+  // Only a committed receipt for this source counts. Never overwrite a collision.
+  const done=await run(async t=>Object.hasOwn((await t.get(parent)).data()||{},marker))
+  if(done)return false
+  throw error
+ }
 }

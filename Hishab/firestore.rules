@@ -1,6 +1,15 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Reviewed manually. A request never grants access to another wallet.
+    match /deletionRequests/{uid} {
+      function mine() { return request.auth != null && request.auth.uid == uid; }
+      allow get: if mine();
+      allow create: if mine() && request.auth.token.auth_time * 1000 >= request.time.toMillis() - 300000
+        && request.resource.data.keys().hasOnly(['state','at'])
+        && request.resource.data.state == 'requested' && request.resource.data.at == request.time;
+      allow delete: if mine() && resource.data.state == 'requested';
+    }
     function cash(n) {
       return n is number && n >= 0 && n < 1000000000000
         && n == math.round(n * 100) / 100.0;
@@ -13,9 +22,14 @@ service cloud.firestore {
     function text(s) {
       return s is string && s.size() > 0 && !s.matches('[[:space:]]*');
     }
+    function planner521(p) {
+      return !('planner52' in p) || (p.planner52 is map
+        && p.planner52.pay is int && p.planner52.pay >= 0 && p.planner52.pay <= 31
+        && cash(p.planner52.savings) && cash(p.planner52.essential));
+    }
     function validPlan(p) {
       let a = p.opening;
-      return p is map && a is map && p.goals is list && p.regular is list
+      return p is map && planner521(p) && a is map && p.goals is list && p.regular is list
         && a.keys().hasOnly(['Cash','Bank','bKash','Nagad'])
         && cash(a.get('Cash',0)) && cash(a.get('Bank',0))
         && cash(a.get('bKash',0)) && cash(a.get('Nagad',0));
@@ -90,7 +104,8 @@ service cloud.firestore {
       function member(data) {return signed() && request.auth.uid in data.members;}
       function groupDoc() {return get(/databases/$(database)/documents/families/$(group)).data;}
       function valid(d) {
-        return d.keys().hasOnly(['owner','title','members']) && text(d.title)
+        return d.keys().hasOnly(['owner','title','members','readers']) && d.get('readers',[]) is list
+         && d.members.keys().hasAll(d.get('readers',[])) && !(d.owner in d.get('readers',[])) && text(d.title)
          && d.title.size() <= 60 && d.members is map && d.members.size() <= 30
          && d.owner in d.members;
       }
@@ -99,10 +114,10 @@ service cloud.firestore {
         && request.resource.data.owner == request.auth.uid && request.resource.data.members.size()==1;
       allow update: if signed() && resource.data.owner == request.auth.uid
         && valid(request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','readers']);
       match /expenses/{entry} {
         function expense(d,g){
-          return member(g) && d.keys().hasOnly(['id','payer','people','date','title','cents'])
+          return member(g) && !(request.auth.uid in g.get('readers',[])) && d.keys().hasOnly(['id','payer','people','date','title','cents'])
             && d.id==entry && d.payer==request.auth.uid && text(d.title) && d.title.size()<=80
             && d.cents is int && d.cents>0 && d.cents<100000000000000 && date(d.date)
             && d.people is list && d.people.size()>=2 && d.people.size()==g.members.size()
@@ -115,3 +130,4 @@ service cloud.firestore {
 
   }
 }
+
