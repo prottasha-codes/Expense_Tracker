@@ -22,7 +22,12 @@ test('sign in, cancel, consent, retry and stale preview through the UI with emul
    if(!url.startsWith('fixture:'))return next(url,ctx)
    const code={
     'firebase-app.js':'export function initializeApp(){}',
-    'firebase-auth.js':`export const EmailAuthProvider={},reauthenticateWithCredential=async()=>{throw Error('Unexpected reauthentication')},browserSessionPersistence={},getAuth=()=>({currentUser:{uid:"ui-user",email:"example@example.invalid"}}),setPersistence=async()=>{},createUserWithEmailAndPassword=()=>{},signInWithEmailAndPassword=async()=>({user:{uid:"ui-user"}}),signOut=()=>{},sendPasswordResetEmail=()=>{}`,
+    'firebase-auth.js':`export class GoogleAuthProvider {static credential(t){return t}}
+    export async function signInWithPopup(){
+      if(!globalThis.acceptGoogle)throw Object.assign(Error("cancelled"),{code:"auth/popup-closed-by-user"})
+      return {user:{uid:"ui-user"}}
+    }
+    export const signInWithCredential=async(a,t)=>{if(t!=="fixture")throw Error("Invalid token");return {user:{uid:"ui-user"}}},reauthenticateWithPopup=()=>{},EmailAuthProvider={},reauthenticateWithCredential=async()=>{throw Error('Unexpected reauthentication')},browserSessionPersistence={},getAuth=()=>({currentUser:{uid:"ui-user",email:"example@example.invalid"}}),setPersistence=async()=>{},createUserWithEmailAndPassword=()=>{},signInWithEmailAndPassword=async()=>({user:{uid:"ui-user"}}),signOut=()=>{},sendPasswordResetEmail=()=>{}`,
     'firebase-firestore.js':`export * from '${import.meta.resolve('firebase/firestore')}';export const getFirestore=()=>globalThis.testDb`
    }
    if(!code[url.slice(8)])throw Error('Unexpected network dependency')
@@ -41,17 +46,26 @@ test('sign in, cancel, consent, retry and stale preview through the UI with emul
   const user=await startLocalOnlySession(),{categories}=await loadUserData(user.id)
   const item=prepareEntry(user.id,{title:'<b>চা</b>',date:'2026-12-19',amount:'20',wallet:'Cash'},categories[0],null,{id:'entry',at:'2026-12-19'})
   await commit(user.id,[],[item])
-  w.HishabPhone={}
+  w.HishabPhone={supportsGoogle:()=>true,googleLogin(){queueMicrotask(()=>w.hishabGoogleResult(globalThis.acceptGoogle?'fixture':null));return true}}
   const original=await snapshot(user.id)
   await import('../app/js/home.js')
   const el=id=>document.getElementById(id),click=a=>document.querySelector('[data-a="'+a+'"]').click()
   const wait=async fn=>{for(let n=0;n<150;n++){if(fn())return;await new Promise(r=>setTimeout(r,40))}throw Error(el('err')?.textContent+' '+el('toast')?.textContent+' '+fn)}
-  assert.ok(el('view').textContent.includes(item.title))
+  assert.ok(document.querySelector('#start .recent75').textContent.includes(item.title))
   assert.equal(el('deviceCopy').hidden,true)
   el('account').click()
+  click('googleAuth')
+  await wait(()=>el('err')?.textContent)
+  assert.equal(el('deviceCopy').hidden,true)
+  assert.ok(el('modal').open)
+  if(process.env.HISHAB_TEST_GOOGLE){
+   globalThis.acceptGoogle=true
+   click('googleAuth')
+  }else{
   el('edit').elements.email.value='example@example.invalid'
   el('edit').elements.password.value='fixture-only'
   el('edit').requestSubmit()
+  }
   await wait(()=>!el('modal').open&&!el('deviceCopy').hidden)
   const rows=()=>getDocs(collection(db,'wallets/ui-user/transactions'))
   assert.equal((await rows()).size,0)

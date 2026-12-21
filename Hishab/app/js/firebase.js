@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import { getAuth,EmailAuthProvider,reauthenticateWithCredential,setPersistence,browserSessionPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getAuth,GoogleAuthProvider,signInWithPopup,reauthenticateWithPopup,signInWithCredential,EmailAuthProvider,reauthenticateWithCredential,setPersistence,browserSessionPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,serverTimestamp,collection,doc,getDocFromServer,getDocsFromServer,runTransaction,updateDoc,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 import {config} from './config.js';
 const app=initializeApp(config), auth=getAuth(app), db=getFirestore(app);
@@ -7,6 +7,26 @@ await setPersistence(auth,browserSessionPersistence);
 export async function restore(){await auth.authStateReady();return auth.currentUser?.uid}
 export const register=async (email,password)=>(await createUserWithEmailAndPassword(auth,email,password)).user.uid;
 export const login=async (email,password)=>(await signInWithEmailAndPassword(auth,email,password)).user.uid;
+export const googleOnly=()=>auth.currentUser?.providerData.some(p=>p.providerId==='google.com') && !auth.currentUser.providerData.some(p=>p.providerId==='password')
+function nativeGoogle(){
+ return new Promise((resolve,reject)=>{
+  const done=token=>{
+   clearTimeout(timer)
+   delete window.hishabGoogleResult
+   if(token)resolve(GoogleAuthProvider.credential(token))
+   else reject(Object.assign(Error('Google sign-in cancelled'),{code:'auth/popup-closed-by-user'}))
+  }
+  const timer=setTimeout(()=>done(null),120000)
+  window.hishabGoogleResult=done
+  if(!window.HishabPhone.googleLogin?.())done(null)
+ })
+}
+export async function googleLogin(){
+ const result=window.HishabPhone
+  ? await signInWithCredential(auth,await nativeGoogle())
+  : await signInWithPopup(auth,new GoogleAuthProvider())
+ return result.user.uid
+}
 export const reset=email=>sendPasswordResetEmail(auth,email);
 export const logout=()=>signOut(auth);
 function root(uid){
@@ -75,7 +95,10 @@ export async function deletion(uid,action,password){
  if(!user||user.uid!==uid)throw Error('Account changed.')
  const ref=doc(db,'deletionRequests',uid)
  if(action==='request'){
-  await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,password))
+  if(googleOnly()){
+   if(window.HishabPhone)await reauthenticateWithCredential(user,await nativeGoogle())
+   else await reauthenticateWithPopup(user,new GoogleAuthProvider())
+  }else await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,password))
   await user.getIdToken(true)
  }
  return runTransaction(db,async t=>{

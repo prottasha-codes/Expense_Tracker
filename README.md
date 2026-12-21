@@ -1,11 +1,13 @@
-# Hishab 7.0 RC2
+# Hishab 7.2 Public Beta
+
+[Web](https://prottasha-codes.github.io/Expense_Tracker/) · [Android APK](https://prottasha-codes.github.io/Expense_Tracker/Hishab-7.2-Public-Beta.apk) · [SHA-256](https://prottasha-codes.github.io/Expense_Tracker/SHA256SUMS.txt)
 
 বাংলা ও ইংরেজিতে আয়, খরচ, ওয়ালেট, বাজেট এবং সঞ্চয়ের হিসাব। Android অ্যাপ ও ওয়েব সংস্করণ একই ফ্রন্টএন্ড ব্যবহার করে।
 
 ## শুরু করুন
 
-- Android 8 বা পরের সংস্করণে সংযুক্ত `release/Hishab-7.0-RC2.apk` খুলুন। Git-এ APK রাখা হয় না। আগের Standard থাকলে প্রথমে JSON ব্যাকআপ নিন এবং Update বাছুন। ইনস্টল আটকে গেলে পুরোনো অ্যাপ মুছবেন না।
-- হোমে খরচ বা আয় বাছুন। অঙ্ক, ওয়ালেট ও তারিখ দেখে সেভ করুন। ব্যালেন্সের নিচে ৭ দিনের গ্রাফ চাপলে সাপ্তাহিক সারাংশ পাবেন।
+- Android 8 বা পরের সংস্করণে সংযুক্ত `release/Hishab-7.2-Public-Beta.apk` খুলুন। APK ডাউনলোডের লিংক নিচে দেওয়া আছে। আগের Standard থাকলে প্রথমে JSON ব্যাকআপ নিন এবং Update বাছুন। ইনস্টল আটকে গেলে পুরোনো অ্যাপ মুছবেন না।
+- হোমে সহজ বা মজার মোড বাছুন। ব্যালেন্সের নিচে “মুখে বলুন” চাপুন, বলা শেষে ➜ চাপুন অথবা খরচ বা আয় বাছুন। অঙ্ক, ওয়ালেট ও তারিখ দেখে সেভ করুন। মজার মোডে ব্যালেন্সের নিচে ৭ দিনের গ্রাফ চাপলে সাপ্তাহিক সারাংশ পাবেন।
 - ওয়েবের স্থানীয় প্রিভিউ চালাতে Node.js 22 বা পরের সংস্করণে এই ফোল্ডার থেকে নিচের কমান্ড চালান।
 
 ```powershell
@@ -63,11 +65,11 @@ Use a fresh output folder for each build. For an existing release, verify the or
 - Review Firestore rules, privacy text, support address and account deletion flow before deploying. No cloud deployment runs automatically. Do not run administrator operations on a project you do not own.
 - Standard does not read the SMS inbox. Voice may use the selected speech provider. Saving a suggestion requires review unless an optional automatic paste setting is enabled.
 - Device copies are one-time imports. Custom wallets map into selected standard cloud wallets. Separate names stay on the original device. Keep a JSON backup outside the phone.
-- This is a release candidate. Real-device testing, live account sync and an independent security review are still pending.
+- This is a public beta. Real-device testing, live account sync and an independent security review are still pending.
 
 ## Release checks
 
-The current app lives in Hishab/. The root Node/SQLite app is retained for existing installations and uses separate storage. Run its tests with node --test tests/api.test.js.
+The current app lives in Hishab/. The separate legacy Node/SQLite project remains in Git history at 6d8be04. Its database is independent. Keep existing legacy installations and their data intact. To stage the website, download the signed APK to release/Hishab-7.2-Public-Beta.apk and run node Hishab/publish72.mjs ../new-site.
 
 [Privacy](https://prottasha-codes.github.io/Expense_Tracker/help/privacy.html) · [Terms](https://prottasha-codes.github.io/Expense_Tracker/help/terms.html) · [Support](https://prottasha-codes.github.io/Expense_Tracker/help/support.html) · [Account deletion](https://prottasha-codes.github.io/Expense_Tracker/help/account-deletion.html)
 

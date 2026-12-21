@@ -32,7 +32,7 @@ $adapter=$adapter.Replace('browserSessionPersistence','browserLocalPersistence')
 [IO.File]::WriteAllText("$assets/js/firebase.js",$adapter)
 & $Esbuild "$assets/js/firebase.js" --bundle --format=esm --platform=browser --minify --outfile="$assets/js/firebase.js" --allow-overwrite
 Assert-Build
-[IO.File]::WriteAllText("$assets/index.html",[IO.File]::ReadAllText("$assets/index.html").Replace(" https://www.gstatic.com;", "; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com;"))
+[IO.File]::WriteAllText("$assets/index.html",[IO.File]::ReadAllText("$assets/index.html").Replace("frame-src https://hishab-expense-tracker.firebaseapp.com", "frame-src 'none'").Replace(" https://www.gstatic.com https://apis.google.com;", "; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com;"))
 jar --update --file "$Output/base.apk" -C $Output classes.dex -C $Output assets
 Assert-Build
 & "$Tools/zipalign.exe" -f 4 "$Output/base.apk" "$Output/aligned.apk"
@@ -42,8 +42,8 @@ if(!(Test-Path $Key)){
  keytool -genkeypair -alias preview -keystore $Key -keyalg RSA -keysize 2048 -dname 'CN=Hishab Local Preview' -validity 3650 -storepass:env HISHAB_SIGN
  Assert-Build
 }
-java -jar "$Tools/lib/apksigner.jar" sign --ks $Key --ks-pass env:HISHAB_SIGN --out "$Output/Hishab-7.0-RC2.apk" "$Output/aligned.apk"
+java -jar "$Tools/lib/apksigner.jar" sign --ks $Key --ks-pass env:HISHAB_SIGN --out "$Output/Hishab-7.2-Public-Beta.apk" "$Output/aligned.apk"
 Assert-Build
-java -jar "$Tools/lib/apksigner.jar" verify --verbose "$Output/Hishab-7.0-RC2.apk"
+java -jar "$Tools/lib/apksigner.jar" verify --verbose "$Output/Hishab-7.2-Public-Beta.apk"
 Assert-Build
 

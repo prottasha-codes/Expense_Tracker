@@ -302,7 +302,32 @@ public class Main extends Activity {
    if(result.length==1&&result[0]==PackageManager.PERMISSION_GRANTED)r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();
   }
  }
+ private void googleResult(String token){
+  if(web==null||isDestroyed()||!(origin+"index.html").equals(web.getUrl()))return;
+  web.evaluateJavascript("window.hishabGoogleResult?.("+JSONObject.quote(token==null?"":token)+")",null);
+ }
  public class Phone {
+  // Store display choices separately from the ledger and authentication.
+  private boolean displayKey(String key){
+   return key!=null && (key.equals("theme") || key.matches("mode:[A-Za-z0-9:_-]{1,160}"));
+  }
+  @JavascriptInterface public String displayChoice(String key){
+   return displayKey(key)?getSharedPreferences("display76",MODE_PRIVATE).getString(key,""):"";
+  }
+  @JavascriptInterface public boolean setDisplayChoice(String key,String value){
+   if(!displayKey(key)||value==null||!value.matches(key.equals("theme")?"auto|true|false":"simple|fun"))return false;
+   return getSharedPreferences("display76",MODE_PRIVATE).edit().putString(key,value).commit();
+  }
+  @JavascriptInterface public boolean supportsGoogle(){return Build.VERSION.SDK_INT>=34;}
+  @JavascriptInterface public boolean googleLogin(){
+   if(!supportsGoogle()||!tapped())return false;
+   runOnUiThread(()->{
+    if(!activeWindow||(hasLock()&&needsUnlock)){googleResult(null);return;}
+    try{GoogleLogin.choose(Main.this,Main.this::googleResult);}
+    catch(RuntimeException ex){googleResult(null);}
+   });
+   return true;
+  }
   @JavascriptInterface public boolean report71(String body){
    if(!tapped()||body==null||body.length()>500000||!activeWindow||(hasLock()&&needsUnlock))return false;
    runOnUiThread(()->{
