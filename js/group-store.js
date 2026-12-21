@@ -15,13 +15,23 @@ export function groups(db,api,identity){
    const g=ref(id)
    if(!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)||uid===identity()||['constructor','__proto__','prototype'].includes(uid))throw Error('Check the account UID.')
    await runTransaction(db,async t=>{
-    const {owner,members}= (await t.get(g)).data()
+    const {owner,members,readers}= (await t.get(g)).data()
     if(owner!==identity())throw Error('Only the owner can manage access.')
     if(name){
      if(Object.hasOwn(members,uid))throw Error('Already a member.')
      members[uid]=name
     }else delete members[uid]
-    t.update(g,{members})
+    t.update(g,readers?{members,readers:readers.filter(k=>k!==uid)}:{members})
+   })
+  },
+  async role(id,uid,readOnly){
+   const g=ref(id)
+   await runTransaction(db,async t=>{
+    const {owner,members,readers=[]}=(await t.get(g)).data()
+    if(identity()!==owner||uid===owner||!Object.hasOwn(members,uid))throw Error('Review membership')
+    const next=readers.filter(k=>k!==uid)
+    if(readOnly)next.push(uid)
+    t.update(g,{readers:next})
    })
   },
   async read(id){

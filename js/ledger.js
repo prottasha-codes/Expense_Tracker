@@ -1,5 +1,8 @@
 // Storage-independent finance operations. Existing major-unit fields remain readable.
 export const wallets = ['Cash','bKash','Nagad','Bank']
+export const extraWallet=w=>typeof w==='string'&&(/^(Rocket|Credit Card)$/.test(w)||/^↳ [\p{L}\p{M}\p{N} ._-]{1,32}$/u.test(w)&&w.slice(2).trim().length>0)
+export const validWallet=w=>wallets.includes(w)||extraWallet(w)
+export const walletNames=plan=>[...wallets,...Object.keys(plan?.opening||{}).filter(extraWallet)]
 export const wallet = t => t.wallet || 'Unassigned'
 export function minor(value) {
   const text = String(value).trim()
@@ -42,7 +45,7 @@ export function prepareEntry(uid,draft,cat,prior,operation,source='manual') {
   if(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date) throw Error('Choose a valid date.')
   const title=draft.title.trim(),amountMinor=minor(draft.amount)
   if(!amountMinor || !title || title.length>100) throw Error('Enter a description and a positive amount.')
-  if(!wallets.includes(draft.wallet) && !(prior && !prior.wallet && draft.wallet==='Unassigned')) throw Error('Choose a wallet.')
+  if(!validWallet(draft.wallet) && !(prior && !prior.wallet && draft.wallet==='Unassigned')) throw Error('Choose a wallet.')
   return {...prior,id:prior?.id||operation.id,user_id:uid,title,amount:amountMinor/100,amountMinor,
     type:cat.type,category_id:cat.id,category_name:cat.name,wallet:draft.wallet==='Unassigned'?'':draft.wallet,
     date,note:prior?.note||'',deleted:0,updated_at:operation.at,operationId:operation.id,

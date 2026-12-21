@@ -39,7 +39,7 @@ const units='শূন্য এক দুই তিন চার পাঁচ �
 units.forEach((word,n)=>spoken.set(word,n))
 for(const [word,n] of Object.entries({দু:2,ছয়:6,নয়:9,এগার:11,বার:12,তের:13,পনের:15,ষোল:16,সতের:17,আঠার:18,কুড়ি:20,পচিশ:25,দেড়:1.5,আড়াই:2.5}))spoken.set(word.normalize('NFC'),n)
 const scales={লাখ:100000,লক্ষ:100000,হাজার:1000,hajar:1000,thousand:1000,শ:100,শো:100,শত:100}
-function amounts(input){
+export function amounts(input){
  const tokens=input.replace(/([ঀ-৿]+)টাকা/g,(all,w)=>spoken.has(w)?w+" টাকা":all).replace(/([০-৯\d\u0980-\u09ff]+)(শো|শত|শ|হাজার|লাখ)(?=\s|টাকা|$)/gu,(all,w,k)=>spoken.has(w)||/^\d+$/.test(w)?w+' '+k:all)
  .replace(/(\d)(?=টাকা)/g,'$1 ').replace(/(\d+(?:\.\d+)?)\s*(হাজার|hajar|thousand|লাখ)/g,'$1 $2').split(/(\s+|[,;।!?])/).filter(x=>x.trim()||x.includes('\n'))
  const out=[]
@@ -62,7 +62,9 @@ function amounts(input){
  return out.join(' ')
 }
 
+import {dates70} from './focus70.js'
 export function parse(input,cats,history,today,yesterday){
+ input=dates70(input,today)
  const segments=norm(input).split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/i)
  const dates=/yesterday|গতকাল|কালকে|gotokal|today|আজ|ajke|\d{4}-\d\d-\d\d/i
  if(segments.filter(p=>dates.test(p)).length>1){
@@ -70,7 +72,7 @@ export function parse(input,cats,history,today,yesterday){
  }
  const model=categoryModel(cats,history,names,examples)
  const raw=amounts(norm(input).trim().replace(/(টাকা|খরচ করেছি|খরচ করে ফেলছি)[।.!]+$/,'$1')), date=raw.match(/\d{4}-\d\d-\d\d/)?.[0]||(/yesterday|গতকাল|কালকে|gotokal|^কাল\s|^kal\s/.test(raw)?yesterday:today);
- let s=raw.replace(/^(কাল|kal)\s+/,'').replace(/\d{4}-\d\d-\d\d|today|yesterday|আজকে|আজ|গতকাল|কালকে|ajke|gotokal/g,'').trim();
+ let s=raw.replace(/^(কাল|kal)\s+/,'').replace(/\d{4}-\d\d-\d\d|today|yesterday|আজকের|আজকে|আজ|গতকালের|গতকাল|কালকে|ajke|gotokal/g,'').trim();
  const parts=s.split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/).filter(x=>x.trim());
  return parts.flatMap(p=>{
  p=p.replace(/^\s*\d{1,3}\s+(?=[^\d]+?\s+(?:for|total|মোট)\s*(?:৳|tk|bdt)?\s*\d)/i,'')
@@ -91,3 +93,4 @@ export function parse(input,cats,history,today,yesterday){
  return {amount,title:(title||(/খরচ/.test(p)?'খরচ':'')).replace(/[.!]+$/,''),date,wallet,category_id:cat?.id||''}
  })
 }
+
