@@ -64,7 +64,7 @@ export async function toolbox({tx,plan,uid,today,month,L,esc,btn,opt,row,field,m
   })
  }
  if(page==='transfer'){
-  const body=pick('from','Bank',L('যেখান থেকে','From'))+pick('to','bKash',L('যেখানে','To'))+amt()+
+  const body=pick('from',draft?.from||'Bank',L('যেখান থেকে','From'))+pick('to',draft?.to||'bKash',L('যেখানে','To'))+amt('amount',draft?.amount||'')+
    field(L('চার্জ (শুধু এটিই খরচ)','Fee (only this is spending)'),'fee',0,'number','required')+
    '<div id="feeCategory" hidden>'+choose('Other Expense')+'</div><p id="cash50"></p>'+
    data.moves.slice(0,10).map(m=>box(row(esc(m.from)+' → '+esc(m.to),val(m.amount))+'<small>'+m.date+' · '+L('চার্জ ','Fee ')+val(currentFee(m,tx))+'</small>')).join('')

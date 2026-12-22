@@ -193,9 +193,9 @@ function decimalInput(input){
  input.type='text';input.inputMode='decimal'
  input.pattern='[0-9]+([.][0-9]{1,2})?'
  input.addEventListener('input',()=>{
-  if(!/[০-৯]/.test(input.value))return
+  if(!/[০-৯,\s]/.test(input.value))return
   const caret=input.selectionStart
-  input.value=input.value.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d))
+  input.value=moneyText(input.value)
   input.setSelectionRange(caret,caret)
  })
 }
@@ -1663,8 +1663,9 @@ function polish76(home){
  balanceCard.after(dock)
  const period=$('period')
  const picker=period.cloneNode(true)
+ Array.from(picker.options).forEach((o,i)=>{o.textContent=L(['আজ','এই সপ্তাহ','এই মাস','এই বছর'][i],['Today','This week','This month','This year'][i])})
  picker.id='homePeriod';picker.hidden=false;picker.selectedIndex=period.selectedIndex
- picker.onchange=()=>{period.selectedIndex=picker.selectedIndex;render();$('homePeriod')?.focus()}
+ picker.onchange=()=>{period.selectedIndex=picker.selectedIndex;sessionStorage[pref65('period80')]=String(period.selectedIndex);render();$('homePeriod')?.focus()}
  period.hidden=true
  balanceCard.querySelector('.totals60').before(picker)
  if(!range().length)balanceCard.insertAdjacentHTML('beforeend','<small>'+L('এই সময়ে কোনো লেনদেন নেই','No entries in this period')+'</small>')
@@ -1779,6 +1780,8 @@ function render(){
  if(!$('modal').open)pages66.clear()
  if($('start').contains($('tiles')))$('chips').after($('tiles'))
  refreshClock()
+ const savedPeriod=sessionStorage[pref65('period80')]
+ if(/^[0-3]$/.test(savedPeriod||''))$('period').selectedIndex=Number(savedPeriod)
  const index=$('period').selectedIndex,m=byMonth(month),daily=m.filter(t=>t.date===today)
  const a=index===0?daily:index===2?m:range(),last=byMonth(prev),walletList=[...walletNames(plan),...(tx.some(t=>!t.wallet)?['Unassigned']:[])],balance=walletBalance(tx,funds(plan))
  $('heading').textContent=page;$('account').title=cloud?'Sign out of '+cloud.email():'Sign in or create account';$('nav').innerHTML=['Overview','Timeline','Wallets','Plan','Trends'].map(p=>btn('page',p,p,page===p?'active':'')).join('')
@@ -1904,6 +1907,9 @@ function readableError(error){
 }
 async function change(before,after,allow=true){
  const owner=uid
+ if(after.some(r=>r.date>iso(new Date())&&!before.some(t=>t.id===r.id&&t.date===r.date)))throw Error(L('ভবিষ্যতের লেনদেন এখন সেভ হবে না।','Future entries cannot be posted.'))
+ const violation=guardFees(plan,tx,before,after)
+ if(violation)throw Error(violation==='funds'?L('উৎস ওয়ালেটে যথেষ্ট টাকা নেই','Insufficient source balance'):L('চার্জের উৎস ও খরচের ধরন বদলানো যাবে না।','Transfer fees must remain expenses in the source wallet.'))
  if(cloud&&(blocked||flushing))throw Error('Review pending changes or wait for sync.')
  let queued=false
  try{
@@ -2213,6 +2219,8 @@ function manageFamily(a,v){
 }
 
 function review(items,source='manual'){
+ const feeFor=t=>t.id&&plan.tools?.moves?.find(m=>m.feeId===t.id)
+
  if(!items[0]?.id)lastDraft={items,source,owner:uid,at:Date.now()}
  const owner=uid
  const operations=items.map(()=>({id:crypto.randomUUID(),at:new Date().toISOString()}))
@@ -2221,7 +2229,7 @@ function review(items,source='manual'){
  const key70=pref65('draft70')
  const keep70=!cloud&&source==='manual'&&items.length===1&&!items[0].id&&localStorage[pref65('skin70')+'draft']==='yes'
  const overview=''
- modal(items[0]?.id?'Edit transaction':source==='voice'?L('হিসাবের সারাংশ','Entry summary'):'Review before saving',overview+items.map((t,i)=>`<details ${!t.category_id||!t.amount||!t.title||items.length===1?'open':''}><summary>${items.length>1?esc(t.date)+" · ":""}${esc(t.title||'Description needed')} · ${esc(category(t.category_id)?.name||'Choose category')} · ${t.amount?money(+t.amount):'Enter amount'} ✎</summary><fieldset><legend>${i+1} ${!t.amount?'· How much?':!t.category_id?L('· খাত বাছুন','· Choose a category'):''}</legend><div class="row">${field('Description','title',t.title,'text','required maxlength="100"')}${field('Amount','amount',t.amount,'number','required')}</div><div class="row"><label>Category<select required name="cat"><option value="">Choose…</option>${cats.filter(c=>(!['income','expense'].includes(t.kind)||c.type===t.kind)&&(!hidden(c)||c.id===t.category_id)).map(c=>opt(c.id,(c.type==='income'?'+ ':'− ')+c.icon+' '+label72(c),t.category_id)).join('')}</select></label><label>Wallet<select name="wallet">${[...walletNames(plan),...(t.id&&!t.wallet?['Unassigned']:[])].map(w=>opt(w,w,t.id?wallet(t):t.wallet)).join('')}</select></label></div>${field('Date','date',t.date,'date','required')}${t.receiptItems?.length||t.note?'<label>Items / notes<textarea name="detailsNote" rows="4">'+esc(t.receiptItems?.join('\n')||t.note)+'</textarea></label>':''}${t.id?btn('delete','Delete entry',t.id):''}</fieldset></details>`).join(''),async f=>{
+ modal(items[0]?.id?'Edit transaction':source==='voice'?L('হিসাবের সারাংশ','Entry summary'):'Review before saving',overview+items.map((t,i)=>`<details ${!t.category_id||!t.amount||!t.title||items.length===1?'open':''}><summary>${items.length>1?esc(t.date)+" · ":""}${esc(t.title||'Description needed')} · ${esc(category(t.category_id)?.name||'Choose category')} · ${t.amount?money(+t.amount):'Enter amount'} ✎</summary><fieldset><legend>${i+1} ${!t.amount?'· How much?':!t.category_id?L('· খাত বাছুন','· Choose a category'):''}</legend><div class="row">${field('Description','title',t.title,'text','required maxlength="100"')}${field('Amount','amount',t.amount,'number','required')}</div><div class="row"><label>Category<select required name="cat"><option value="">Choose…</option>${cats.filter(c=>(feeFor(t)?c.type==='expense':!['income','expense'].includes(t.kind)||c.type===t.kind)&&(!hidden(c)||c.id===t.category_id)).map(c=>opt(c.id,(c.type==='income'?'+ ':'− ')+c.icon+' '+label72(c),t.category_id)).join('')}</select></label><label>Wallet<select name="wallet">${(feeFor(t)?[feeFor(t).from]:[...walletNames(plan),...(t.id&&!t.wallet?['Unassigned']:[])]).map(w=>opt(w,w,t.id?wallet(t):t.wallet)).join('')}</select></label></div>${field('Date','date',t.date,'date','required')}${t.receiptItems?.length||t.note?'<label>Items / notes<textarea name="detailsNote" rows="4">'+esc(t.receiptItems?.join('\n')||t.note)+'</textarea></label>':''}${t.id?btn('delete','Delete entry',t.id):''}</fieldset></details>`).join(''),async f=>{
  if(owner!==uid)throw Error('Account changed. Reopen this entry.')
  for(const amount of $('edit').querySelectorAll('[name=amount]')){
   amount.dispatchEvent(new window.Event('input',{bubbles:true}))
@@ -2229,7 +2237,7 @@ function review(items,source='manual'){
  }
  const rows=items.map((t,i)=>{
    const val=k=>f.getAll(k)[i]
-   const prepared=prepareEntry(uid,{title:val('title'),amount:val('amount'),wallet:val('wallet'),date:val('date')},
+   const prepared=prepareEntry(uid,{title:val('title'),amount:moneyText(val('amount')),wallet:val('wallet'),date:val('date')},
      category(val('cat')),t.id?t:null,operations[i],source)
    const note=$('edit').querySelectorAll('fieldset')[i].querySelector('textarea')
    if(note)prepared.note=note.value
@@ -2252,8 +2260,9 @@ function review(items,source='manual'){
   amount.after(error);amount.setAttribute('aria-describedby',error.id)
   const update=(event)=>{
    if(/[০-৯]/.test(amount.value))amount.value=amount.value.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d))
-   const value=amount.value,cat=category(get('cat').value)
+   const value=moneyText(amount.value),cat=category(get('cat').value)
    const problem=!value?L('টাকার পরিমাণ লিখুন','Enter amount'):
+    value.includes(',')?L('কমার অবস্থান মিলিয়ে নিন অথবা কমা সরান','Check or remove the commas'):
     Number(value)<=0?L('শূন্যের চেয়ে বেশি টাকা লিখুন','Enter a positive amount'):
     !/^\d+(\.\d{1,2})?$/.test(value)?L('দশমিকের পর সর্বোচ্চ দুই ঘর লিখুন','Use at most two decimal places'):
     Number(value)>999999999999.99?L('অঙ্কটি খুব বড়','Amount too large'):''
@@ -2268,6 +2277,9 @@ function review(items,source='manual'){
     problem?value||L('অঙ্ক দিন','Enter amount'):money(+value)
    ].filter(Boolean).join(' · ')+' ✎'
   }
+  const dateField=get('date')
+  dateField.max=items[Array.from($('edit').querySelectorAll('fieldset')).indexOf(group)]?.date>today?dateField.value:today
+  amount.addEventListener('blur',()=>{amount.value=moneyText(amount.value);update(true)})
   group.addEventListener('input',update)
   group.addEventListener('change',update)
   amount.addEventListener('invalid',()=>{group.parentElement.open=true;update(true);amount.focus()})
@@ -2288,8 +2300,13 @@ function review(items,source='manual'){
  })
  }
 }
+import {moneyText,specialEntry,guardFees,queryWallets,titleFilter} from './entry80.js'
 function ask(s,ai){
- const intent=ai?.intent||(/surplus|left over after expenses/.test(s)?'net':detectIntent(s))
+ const explicitNet=/খরচ\s*বাদ|ব্যয়\s*বাদ|নিট আয়|income minus|after expenses|net income/.test(s)
+ const both=/আয়|income|earned/.test(s)&&/খরচ|ব্যয়|spen[dt]|expense/.test(s)
+ const expense=/\b(?:spend|spent|spending|expenses?)\b/.test(s)&&!/top |most|biggest|highest|compare|saving|balance|budget|surplus|left over|where/.test(s)
+
+ const intent=explicitNet?'net':expense?'expense':ai?.intent||(/surplus|left over after expenses/.test(s)?'net':detectIntent(s))
  const original=s
  if(ai&&ai.period!=='unknown')s+=' '+ai.period
  let list=byMonth(month),period='This month'
@@ -2306,29 +2323,38 @@ function ask(s,ai){
  else if(/week|সপ্তাহ/.test(s)){list=range(1);period='This week'}
  else if(/last month|গত মাস/.test(s)){list=byMonth(prev);period='Last month'}
  const income=intent==='income'||/income|আয়|আয়|earned/.test(s),type=income?'income':'expense'
- const c=(ai&&matchCategory(cats,ai.categories[0]))||predict((rolling?.rest??original).replace(/খাবারে|খাবার/g,'food').replace(/income|আয়|আয়|expense|খরচ|this month|today|last week|গত সপ্তাহে|এই মাসে|গত মাসের/g,''),cats,[])
- if(c&&!['net','balance','budget'].includes(intent))list=list.filter(t=>t.category_id===c.id)
+ const title=titleFilter(rolling?.rest??original,tx)
+ const c=title||both?null:(ai&&matchCategory(cats,ai.categories[0]))||predict((rolling?.rest??original).replace(/খাবারে|খাবার/g,'food').replace(/income|আয়|আয়|expense|খরচ|this month|today|last week|গত সপ্তাহে|এই মাসে|গত মাসের/g,''),cats,[])
+ if(!['net','balance','budget'].includes(intent)&&!both){
+  if(title)list=list.filter(title.match)
+  else if(c)list=list.filter(t=>t.category_id===c.id)
+ }
  if(/নগদ/.test(original)&&!/নগদ\s+টাকা|নগদে|নগদের|nagad/i.test(original))return L('নগদ টাকা (Cash) নাকি Nagad? ওয়ালেটের নাম দিয়ে আবার জিজ্ঞেস করুন।','Cash or Nagad? Include the wallet name.')
- const w=/নগদ\s+টাকা/.test(original)?'Cash':walletNames(plan).find(k=>k===ai?.wallet)||walletNames(plan).find(k=>s.includes(k.toLowerCase())||s.includes(({bKash:'বিকাশ',Cash:'ক্যাশ',Bank:'ব্যাংক',Nagad:'নগদ'})[k]))
- if(w)list=list.filter(t=>wallet(t)===w)
- if(intent==='net')return period+' · Income minus spending · '+money(getSpendingSummary(list).net)
+ const selected=queryWallets(original,walletNames(plan))
+ if(!selected.length&&walletNames(plan).includes(ai?.wallet))selected.push(ai.wallet)
+ const w=selected.join(' + '),inWallet=t=>!selected.length||selected.includes(wallet(t))
+ if(w)list=list.filter(inWallet)
+ const scope=[period,w].filter(Boolean).join(' · ')
+ if(explicitNet||intent==='net'&&!both)return scope+L(' · আয় থেকে খরচ বাদে · ',' · Income minus spending · ')+money(getSpendingSummary(list).net)
+ if(both)return scope+L(' · আয় ',' · Income ')+money(sum(list,'income'))+L(' · খরচ ',' · Expenses ')+money(sum(list))
+ const walletTotal=()=>money(!w?walletBalance(tx,funds(plan)):selected.reduce((n,key)=>n+Math.round(walletBalance(tx,funds(plan),key)*100),0)/100)
  if(intent==='budget'){
   if(!user.overallBudget)return 'Set a monthly budget in Plan.'
   const amount=getSpendingSummary(byMonth(month),user.overallBudget).remaining
   return 'This month · '+money(Math.abs(amount))+(amount<0?' over budget':' left')
  }
- if(intent==='balance')return (w||'All wallets')+' · '+money(walletBalance(tx,funds(plan),w))
+ if(intent==='balance')return (w||L('সব ওয়ালেট','All wallets'))+' · '+walletTotal()
  const rankedName=([name,,entries])=>label72(category(entries[0].category_id),name)
  const top=ranked(list)[0]
  if(intent==="compare"||/compare|তুলনা|তুলনায়|তুলনায়|difference|more than/.test(s)){
- const amount=m=>sum(byMonth(m).filter(t=>(!c||t.category_id===c.id)&&(!w||wallet(t)===w)),type)
+ const amount=m=>sum(byMonth(m).filter(t=>(!c||t.category_id===c.id)&&(!title||title.match(t))&&inWallet(t)),type)
  const diff=amount(month)-amount(prev)
  return (c?label72(c):type)+' · '+money(amount(month))+' this month vs '+money(amount(prev))+' last month · '+money(Math.abs(diff))+(diff<0?' less':diff?' more':' change')
  }
- if(/balance|ব্যালেন্স/.test(s))return (w||'All wallets')+' · '+money(walletBalance(tx,funds(plan),w))
+ if(/balance|ব্যালেন্স/.test(s))return (w||L('সব ওয়ালেট','All wallets'))+' · '+walletTotal()
  if(intent==='top'||/top|most|বেশি|highest/.test(s))return period+' · '+(top?rankedName(top)+' · '+money(top[1]):'No spending')
- if(!c&&!w&&intent==='unknown'&&!/খরচ|spent|spend|income|expense|khoroch|খাবার|আয়|আয়/.test(s))return 'Try “Food this month?” or “আজ কত খরচ করেছি?”'
- return [period,w,c?label72(c):type,money(sum(list,c?.type||type)),list.filter(t=>t.type===(c?.type||type)).length+' entries'].filter(Boolean).join(' · ')+(!c&&!income?'\n'+ranked(list).slice(0,4).map(entry=>rankedName(entry)+' '+money(entry[1])).join(' · '):'')
+ if(!c&&!w&&!title&&intent==='unknown'&&!/খরচ|spent|spend|income|expense|khoroch|খাবার|আয়|আয়/.test(s))return 'Try “Food this month?” or “আজ কত খরচ করেছি?”'
+ return [period,w,title?.label,c?label72(c):type,money(sum(list,c?.type||type)),list.filter(t=>t.type===(c?.type||type)).length+' entries'].filter(Boolean).join(' · ')+(!c&&!title&&!income?'\n'+ranked(list).slice(0,4).map(entry=>rankedName(entry)+' '+money(entry[1])).join(' · '):'')
 }
 import {assistant,classify,matchCategory} from './gemini.js'
 const health={errors:0,failedActions:0,modelFallbacks:0,offlineEvents:0}
@@ -2400,6 +2426,22 @@ async function submit(s,source='text'){
  }
  refreshClock()
  if(ask62(text))return
+ const special=specialEntry(text,today)
+ if(special.error){
+  const msg={
+   future:L('আগামী দিনের লেনদেন এখন সেভ হবে না। নির্ধারিত দিনে যোগ করুন।','Future entries are not posted. Add it on the transaction date.'),
+   minus:L('ঋণাত্মক অঙ্ক নয়। খরচ বা ফেরত বেছে সঠিক অঙ্ক দিন।','Choose expense or refund and enter a positive amount.'),
+   date:L('দিন/মাস/বছর মিলিয়ে লিখুন।','Check the date in DD/MM/YYYY format.'),
+   amount:L('মোট দাম টাকায় লিখুন। যেমন ৫০.২৫ টাকা।','Enter the total in taka, for example 50.25.')
+  }
+  return modal(L('একবার মিলিয়ে নিন','Check entry'),'<p>'+esc(msg[special.error]||L('কিছু সেভ হয়নি। আবার লিখুন।','Nothing saved. Please rephrase.'))+'</p>')
+ }
+ if(special.transfer)return openKit('transfer',special.transfer)
+ if(special.entry&&!/কত|how much|\?/.test(text)){
+  const entries=parse(special.entry,cats,tx,today,day(-1))
+  if(entries.length===1)return review(entries,source)
+  return modal(L('একবার মিলিয়ে নিন','Check entry'),L('একবারে একটি দাম ও তারিখ লিখুন। কিছু সেভ হয়নি।','Enter one total and date at a time. Nothing saved.'))
+ }
  const rolling=rollingDays(text)
  if(rolling){
   if(sessionStorage.hideMoney==='yes')return toast(L('আগে অঙ্ক দেখান','Reveal balances first'))
@@ -3208,7 +3250,7 @@ case 'budget':{const previous={...user},original=cats.slice();modal(L('প্র
  }
 })
 $('plus').onclick=()=>modal('Quick entry',['add','income','voice','text'].map((k,i)=>btn(k,['− Expense','＋ Income','Voice entry','Type or ask'][i],'','line')).join(''))
-$('period').onchange=()=>{filter='';render()}
+$('period').onchange=()=>{sessionStorage[pref65('period80')]=String($('period').selectedIndex);filter='';render()}
 let voiceDraft=false,activeSpeech=null,serial=Date.now()%1000000000
 const talk=document.createElement('button'),speechHint=document.createElement('small')
 talk.type='button';talk.id='conversation'

@@ -830,7 +830,7 @@ body.dark #edit .amountError{color:#ffb7ae}
 body button[data-a=mask],body #theme,body [data-a=theme]{min-width:44px!important;min-height:44px!important}
 #edit:has(input[name=cap])>.row:last-of-type{position:sticky;bottom:0;background:var(--paper);padding-block:8px}
 #edit input[type=checkbox]{width:auto}
-@media(max-height:620px) and (max-width:600px){
+@media(max-height:710px) and (max-width:760px){
  body.atHome #start .sky60{padding:6px 12px!important}
  body.atHome #start .sky60 strong{font-size:1.55rem!important;margin:0!important}
  body.atHome #start .sky60 .totals60{padding-top:3px!important;margin:0!important}
@@ -850,4 +850,10 @@ body button[data-a=mask],body #theme,body [data-a=theme]{min-width:44px!importan
  body.atHome #start>.sky60{width:100%;padding-block:8px!important}
 }
 
-.install72{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 14px;margin:6px auto}.install72 a{font-weight:700;text-decoration:none;background:#07675d;color:white;border-radius:26px;padding:8px 16px}.install72 small{color:var(--muted)}html[lang=bn] .install72 [lang=en],html:not([lang=bn]) .install72 [lang=bn],body.masked .install72{display:none}@media(max-height:620px) and (max-width:600px){body.atHome #start .sky60{padding-block:1px!important}.install72 small{display:none}.install72{margin:0}.install72 a{padding:5px 12px;font-size:14px}}.links72 a{display:inline-block;text-decoration:underline;padding:8px 4px}
+body.atHome #start .sky60>small{display:block;width:fit-content;max-width:100%;padding:2px 6px;border-radius:6px;background:#073f42;color:#fff!important;opacity:1}
+@media (orientation:portrait) and (max-height:710px){
+ body.atHome #start{display:flex!important;flex-direction:column;gap:8px}
+ body.atHome #start>.actions{order:-1;margin:4px 0!important;width:100%}
+}
+
+.install72{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 14px;margin:6px auto}.install72 a{font-weight:700;text-decoration:none;background:#07675d;color:white;border-radius:26px;padding:8px 16px}.install72 small{color:var(--muted)}html[lang=bn] .install72 [lang=en],html:not([lang=bn]) .install72 [lang=bn],body.masked .install72{display:none}@media(max-height:710px) and (max-width:760px){body.atHome #start .sky60{padding-block:1px!important}.install72 small{display:none}.install72{margin:0}.install72 a{padding:5px 12px;font-size:14px}}.links72 a{display:inline-block;text-decoration:underline;padding:8px 4px}

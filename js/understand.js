@@ -41,7 +41,7 @@ for(const [word,n] of Object.entries({দু:2,ছয়:6,নয়:9,এগার:11
 const scales={লাখ:100000,লক্ষ:100000,হাজার:1000,hajar:1000,thousand:1000,শ:100,শো:100,শত:100}
 // Shared by the composer and timeline. Today is day one.
 export function rollingDays(input){
- const text=norm(input)
+ const text=norm(input).replace(/গত\s*(?:এক|1)\s*সপ্তাহ(?:ের|ে)?|last (?:one|1) week\b/g,'গত 7 দিন')
  const match=text.match(/(?:গত|বিগত|শেষ)\s*([^\s?।]+?)\s*দিন(?:ের|ে)?(?=\s|[?।!,]|$)|\b(?:last|past)\s+(\w+)\s+days?\b/u)
  if(!match)return null
  const token=match[1]||match[2]
@@ -86,7 +86,7 @@ export function parse(input,cats,history,today,yesterday){
  const counts=[]
  const parts=s.split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/).filter(x=>x.trim());
  return parts.flatMap(p=>{
- p=p.replace(/\d+(?:\.\d+)?(?=\s*(?:কাপ|কেজি|কিলো|গ্রাম|লিটার|পিস|ডজন|টি|টা|cups?|kg|pcs)(?:\s|$))/gi,n=>{counts.push(n);return '◊'})
+ p=p.replace(/\d+(?:\.\d+)?(?=\s*(?:জনের|জন|কাপ|কেজি|কিলো|গ্রাম|লিটার|পিস|ডজন|টি|টা|cups?|kg|pcs)(?:\s|$))/gi,n=>{counts.push(n);return '◊'})
  p=p.replace(/^\s*\d{1,3}\s+(?=[^\d]+?\s+(?:for|total|মোট)\s*(?:৳|tk|bdt)?\s*\d)/i,'')
  const numbers=[...p.matchAll(/\d+(?:\.\d+)?/g)];
  if(numbers.length>1){
