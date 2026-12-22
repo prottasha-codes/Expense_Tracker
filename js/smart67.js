@@ -6,15 +6,15 @@ export function search67(rows,input,date,label){
  if(!query)return rows.filter(t=>!t.deleted)
  const month=date.slice(0,7),last=shift(month+'-01',-1).slice(0,7)
  let period='',wallet='',type='',food=false,travel=false
- const words=query.replace(/গত মাসে?র?|last month|এই মাসে?র?|এ মাসে?|this month|last 7 days|গত ৭ দিনে?|আজকে|আজ|today/gu,m=>{
+ const words=query.replace(/গত মাসে?র?|last month|এই মাসে?র?|এ মাসে?|this month|last 7 days|গত\s*[৭7]\s*দিনে?|আজকে|আজ|today/gu,m=>{
  period=m.startsWith('গত মাস')||m==='last month'?last:m.includes('৭')||m.includes('7')?'week':m.startsWith('আজ')||m==='today'?date:month;return ' '
- }).replace(/বিকাশে?র?|\bbkash\b|নগদে?র?|\bnagad\b|ক্যাশে?|\bcash\b|ব্যাংকে?|\bbank\b/gu,m=>{
- wallet=/বিকাশ|bkash/.test(m)?'bKash':/নগদ|nagad/.test(m)?'Nagad':/ক্যাশ|cash/.test(m)?'Cash':'Bank';return ' '
+ }).replace(/বিকাশে?র?|\bbkash\b|নগদ\s+টাকা(?:য়|র)?|নগদে?র?|\bnagad\b|ক্যাশে?|\bcash\b|ব্যাংকে?|\bbank\b/gu,m=>{
+ wallet=/নগদ\s+টাক/.test(m)?'Cash':/বিকাশ|bkash/.test(m)?'bKash':/নগদ|nagad/.test(m)?'Nagad':/ক্যাশ|cash/.test(m)?'Cash':'Bank';return ' '
  }).replace(/খরচের|খরচ|ব্যয়|\b(?:spent|spend|expenses?)\b|আয়|\bincome\b/gu,m=>{
  type=/আয়|income/.test(m)?'income':'expense';return ' '
  }).replace(/খাবারে?র?|খাওয়ায়|\bfood\b/gu,()=>{food=true;return ' '})
  .replace(/যাতায়াতে?|\btransport\b/gu,()=>{travel=true;return ' '})
- .replace(/দিয়ে|কত টাকা|কত|করেছি|করলাম|হয়েছে|আমার|আমি|\b(?:how much|did i|on|via|with|using|in|from)\b/gu,' ').trim()
+ .replace(/দিয়ে|কত টাকা|কত|করেছি|করছি|করলাম|হয়েছে|আমার|আমি|\b(?:how much|did i|on|via|with|using|in|from)\b/gu,' ').trim()
  if(!period&&!wallet&&!type&&!food&&!travel)return findRows(rows,input,label)
  const matches=rows.filter(r=>{
  if(r.deleted||wallet&&r.wallet!==wallet||type&&r.type!==type)return false

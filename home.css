@@ -819,4 +819,26 @@ body[data-mode76=simple] #start .strip65 .switch76 button[aria-pressed=true]{bac
 body #start .strip65 .switch76{border:1px solid var(--line)}
 @media(max-width:390px){body #start .strip65 .switch76 button{padding:5px 8px}}
 
-.install72{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 14px;margin:12px auto}.install72 a{font-weight:700;text-decoration:none;background:#07675d;color:white;border-radius:26px;padding:10px 18px}.install72 small{color:var(--muted)}html[lang=bn] .install72 [lang=en],html:not([lang=bn]) .install72 [lang=bn],body.masked .install72{display:none}.links72 a{display:inline-block;text-decoration:underline;padding:8px 4px}
+#edit :is(input:not([type=checkbox],[type=radio]),select,textarea){border:1px solid #647991!important}
+body.dark #edit :is(input,select,textarea){border-color:#a39ec9!important}
+#edit :is(input,select,textarea):focus-visible{outline:3px solid #09867e;outline-offset:2px}
+body.dark #edit :focus-visible{outline-color:#6bead4}
+#edit .amountError{color:#af2816}
+body.dark #edit .amountError{color:#ffb7ae}
+#edit input[aria-invalid=true]{border:2px solid currentColor!important}
+#homePeriod{width:auto;max-width:100%;background:white;color:#124c4b;padding:4px 10px;margin:5px 0;min-height:36px}
+body button[data-a=mask],body #theme,body [data-a=theme]{min-width:44px!important;min-height:44px!important}
+#edit:has(input[name=cap])>.row:last-of-type{position:sticky;bottom:0;background:var(--paper);padding-block:8px}
+#edit input[type=checkbox]{width:auto}
+@media(max-height:620px) and (max-width:600px){
+ body.atHome #start .sky60{padding:6px 12px!important}
+ body.atHome #start .sky60 strong{font-size:1.55rem!important;margin:0!important}
+ body.atHome #start .sky60 .totals60{padding-top:3px!important;margin:0!important}
+ body.atHome #start .sky60 #homePeriod{margin:0}
+ body.atHome #start .actions:has(>[data-a=income]) button{padding-block:6px!important;min-height:46px!important}
+}
+@media(min-width:900px){
+ body.atHome #start:not(:has(>.recent75))>.welcome77{grid-column:2;grid-row:2/span 3;align-self:start}
+}
+
+.install72{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 14px;margin:6px auto}.install72 a{font-weight:700;text-decoration:none;background:#07675d;color:white;border-radius:26px;padding:8px 16px}.install72 small{color:var(--muted)}html[lang=bn] .install72 [lang=en],html:not([lang=bn]) .install72 [lang=bn],body.masked .install72{display:none}.links72 a{display:inline-block;text-decoration:underline;padding:8px 4px}

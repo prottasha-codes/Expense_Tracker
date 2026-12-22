@@ -24,6 +24,11 @@ export function validateTools(data){
  }
  for(const c of data.challenges)ok(label(c.name)&&day(c.end)&&c.end>=c.date&&['save','skip'].includes(c.mode)&&Array.isArray(c.checks)&&new Set(c.checks).size===c.checks.length&&c.checks.every(k=>day(k)&&k>=c.date&&k<=c.end)&&(c.mode==='skip'||cents(c.amount)))
 }
+export function currentFee(move,rows){
+ if(!move.feeId)return move.fee
+ const cost=rows.find(t=>t.id===move.feeId&&!t.deleted&&t.type==='expense')
+ return cost?Math.round(cost.amount*100):0
+}
 export function funds(plan){
  const known=walletNames(plan)
  const tools=plan.tools||{}

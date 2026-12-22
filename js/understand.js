@@ -73,8 +73,10 @@ export function parse(input,cats,history,today,yesterday){
  const model=categoryModel(cats,history,names,examples)
  const raw=amounts(norm(input).trim().replace(/(টাকা|খরচ করেছি|খরচ করে ফেলছি)[।.!]+$/,'$1')), date=raw.match(/\d{4}-\d\d-\d\d/)?.[0]||(/yesterday|গতকাল|কালকে|gotokal|^কাল\s|^kal\s/.test(raw)?yesterday:today);
  let s=raw.replace(/^(কাল|kal)\s+/,'').replace(/\d{4}-\d\d-\d\d|today|yesterday|আজকের|আজকে|আজ|গতকালের|গতকাল|কালকে|ajke|gotokal/g,'').trim();
+ const counts=[]
  const parts=s.split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/).filter(x=>x.trim());
  return parts.flatMap(p=>{
+ p=p.replace(/\d+(?:\.\d+)?(?=\s*(?:কাপ|কেজি|কিলো|গ্রাম|লিটার|পিস|ডজন|টি|টা|cups?|kg|pcs)(?:\s|$))/gi,n=>{counts.push(n);return '◊'})
  p=p.replace(/^\s*\d{1,3}\s+(?=[^\d]+?\s+(?:for|total|মোট)\s*(?:৳|tk|bdt)?\s*\d)/i,'')
  const numbers=[...p.matchAll(/\d+(?:\.\d+)?/g)];
  if(numbers.length>1){
@@ -90,7 +92,7 @@ export function parse(input,cats,history,today,yesterday){
  const generic=/খরচ/.test(p)&&!/(বাজার|মুদি|সবজি|চাল|ডাল|grocery|groceries)/.test(title)
  let cat=explicit?cats.find(c=>c.name==='Salary'):title?(model(title)||predict(title,cats,history)):null;
  if(generic&&(!amount||!title||!cat||cat.name==='Groceries'))cat=null
- return {amount,title:(title||(/খরচ/.test(p)?'খরচ':'')).replace(/[.!]+$/,''),date,wallet,category_id:cat?.id||''}
+ return {amount,title:(title.replace(/◊/g,()=>counts.shift()||'◊')||(/খরচ/.test(p)?'খরচ':'')).replace(/[.!]+$/,''),date,wallet,category_id:cat?.id||''}
  })
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prottasha-expense-pages-hishu-72public77b';
+const CACHE_NAME = 'prottasha-expense-pages-hishu-721public78a';
 const APP_SHELL = ['./icons/google.png','./js/rc72.js','./js/focus70.js','./js/experience68.js','./js/smart67.js','./js/plus66.js','./js/wrapped65.js','./js/life64.js','./js/hishu63.js','./art/island.png','./js/journey62.js','./js/garden61.js','./art/fox.png',
   './',
   './index.html', './classic.html', './js/home.js','./js/plans52.js','./js/policy52.js','./js/insight51.js','./js/finance.js','./js/tools.js','./js/monthly.js','./js/recap.js','./js/standard.js','./js/coach.js','./js/stable.js','./js/language.js','./js/category-intent.js','./js/guide.js','./js/story.js','./js/vault.js','./js/gemini.js','./js/device-store.js','./js/ledger.js','./js/cloud-store.js', './js/firebase.js', './js/config.js', './js/understand.js', './home.css',

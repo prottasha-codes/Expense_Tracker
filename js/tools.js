@@ -1,5 +1,5 @@
 import {minor,validWallet,walletNames,balance,prepareEntry} from './ledger.js'
-import {annual,billsAhead,plus,remaining,funds} from './finance.js'
+import {annual,billsAhead,plus,remaining,funds,currentFee} from './finance.js'
 import {drawCard} from './recap.js'
 
 export function dueNote(plan,today,L,btn){
@@ -67,7 +67,7 @@ export async function toolbox({tx,plan,uid,today,month,L,esc,btn,opt,row,field,m
   const body=pick('from','Bank',L('যেখান থেকে','From'))+pick('to','bKash',L('যেখানে','To'))+amt()+
    field(L('চার্জ (শুধু এটিই খরচ)','Fee (only this is spending)'),'fee',0,'number','required')+
    '<div id="feeCategory" hidden>'+choose('Other Expense')+'</div><p id="cash50"></p>'+
-   data.moves.slice(0,10).map(m=>box(row(esc(m.from)+' → '+esc(m.to),val(m.amount))+'<small>'+m.date+' · '+L('চার্জ ','Fee ')+val(m.fee)+'</small>')).join('')
+   data.moves.slice(0,10).map(m=>box(row(esc(m.from)+' → '+esc(m.to),val(m.amount))+'<small>'+m.date+' · '+L('চার্জ ','Fee ')+val(currentFee(m,tx))+'</small>')).join('')
   show(transfer,body,f=>{
    const from=f.get('from'),to=f.get('to'),n=amount(f),fee=minor(f.get('fee'))
    check(from!==to,'আলাদা ওয়ালেট বাছুন','Select two different wallets')
