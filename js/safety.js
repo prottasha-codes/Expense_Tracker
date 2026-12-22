@@ -1,3 +1,4 @@
+import {currentFee} from './finance.js'
 import * as vault from './vault.js'
 import {openOfflineDb} from './idb.js'
 import {emptyPlan,same,minor,extraWallet,wallets} from './ledger.js'
@@ -33,6 +34,12 @@ export function backup(data,mode){
  const result={format:'hishab-v1',exportedAt:new Date().toISOString(),mode,
   profile:{name:name??'My Wallet',currency:currency??'BDT',monthlySalary,overallBudget},plan:plan||emptyPlan(),
   categories:data.categories.map(c=>({...c,icon:c.icon??'🏷️',color:c.color??'#10b981'})),transactions:data.transactions}
+ // Preserve the source snapshot and reconcile the exported fee with its ledger entry.
+ if(plan?.tools?.moves?.length){
+  const index=new Map(data.transactions.map(t=>[t.id,t]))
+  const moves=plan.tools.moves.map(m=>({...m,fee:currentFee(m,index)}))
+  result.plan={...plan,tools:{...plan.tools,moves}}
+ }
  const text=JSON.stringify(result)
  validateBackup(JSON.parse(text))
  return text

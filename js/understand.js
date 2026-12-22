@@ -39,6 +39,15 @@ const units='শূন্য এক দুই তিন চার পাঁচ �
 units.forEach((word,n)=>spoken.set(word,n))
 for(const [word,n] of Object.entries({দু:2,ছয়:6,নয়:9,এগার:11,বার:12,তের:13,পনের:15,ষোল:16,সতের:17,আঠার:18,কুড়ি:20,পচিশ:25,দেড়:1.5,আড়াই:2.5}))spoken.set(word.normalize('NFC'),n)
 const scales={লাখ:100000,লক্ষ:100000,হাজার:1000,hajar:1000,thousand:1000,শ:100,শো:100,শত:100}
+// Shared by the composer and timeline. Today is day one.
+export function rollingDays(input){
+ const text=norm(input)
+ const match=text.match(/(?:গত|বিগত|শেষ)\s*([^\s?।]+?)\s*দিন(?:ের|ে)?(?=\s|[?।!,]|$)|\b(?:last|past)\s+(\w+)\s+days?\b/u)
+ if(!match)return null
+ const token=match[1]||match[2]
+ const n=/^\d+$/.test(token)?Number(token):spoken.get(token)??new Map([['one',1],['two',2],['three',3],['seven',7],['ten',10],['thirty',30]]).get(token)
+ return {days:Number.isInteger(n)&&n>0&&n<=36500?n:0,rest:text.replace(match[0],' ').trim()}
+}
 export function amounts(input){
  const tokens=input.replace(/([ঀ-৿]+)টাকা/g,(all,w)=>spoken.has(w)?w+" টাকা":all).replace(/([০-৯\d\u0980-\u09ff]+)(শো|শত|শ|হাজার|লাখ)(?=\s|টাকা|$)/gu,(all,w,k)=>spoken.has(w)||/^\d+$/.test(w)?w+' '+k:all)
  .replace(/(\d)(?=টাকা)/g,'$1 ').replace(/(\d+(?:\.\d+)?)\s*(হাজার|hajar|thousand|লাখ)/g,'$1 $2').split(/(\s+|[,;।!?])/).filter(x=>x.trim()||x.includes('\n'))
@@ -64,6 +73,7 @@ export function amounts(input){
 
 import {dates70} from './focus70.js'
 export function parse(input,cats,history,today,yesterday){
+ if(rollingDays(input))return []
  input=dates70(input,today)
  const segments=norm(input).split(/[,;।\n]+|\s+(?:and|আর|ও|এবং|ar)\s+/i)
  const dates=/yesterday|গতকাল|কালকে|gotokal|today|আজ|ajke|\d{4}-\d\d-\d\d/i

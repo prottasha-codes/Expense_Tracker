@@ -1,5 +1,5 @@
 import {mappedCopy72} from './safety.js'
-import {amounts as spokenNumbers} from './understand.js'
+import {rollingDays,amounts as spokenNumbers} from './understand.js'
 import {privacy as privacy52,terms as terms52} from './policy52.js'
 import {possible,heat,leaks,afford as purchase51} from './insight51.js'
 import {funds,validateTools,billsAhead,remaining as owed51} from './finance.js'
@@ -189,12 +189,26 @@ const field=(label,name,value='',type='text',extra='')=>`<label>${esc(label)}<in
 function toast(msg,restore){clearTimeout(timer);undo=restore;$('toast').hidden=false;$('toast').innerHTML=esc(msg)+(restore?btn('undo','↶ Undo'):'');timer=setTimeout(()=>$('toast').hidden=true,9000)}
 $('modal').addEventListener('cancel',e=>{if($('edit')?.dataset.busy)e.preventDefault()})
 $('modal').addEventListener('close',()=>{for(const f of $('modal').querySelectorAll('input[type=password],input[name=notice]'))f.value=''})
+function decimalInput(input){
+ input.type='text';input.inputMode='decimal'
+ input.pattern='[0-9]+([.][0-9]{1,2})?'
+ input.addEventListener('input',()=>{
+  if(!/[০-৯]/.test(input.value))return
+  const caret=input.selectionStart
+  input.value=input.value.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d))
+  input.setSelectionRange(caret,caret)
+ })
+}
 function modal(title,content,submit,label='Save',allowOffline=false){
  if(sessionStorage.hideMoney==='yes'&&tx&&document.body.classList.contains('masked'))return
  document.querySelector('.alternatives')?.replaceChildren()
  if(activeSpeech)stopSpeech()
  $('modal').oncancel=null
  $('modal').innerHTML=`<div class="row"><h2>${esc(title)}</h2><button style="flex:none" data-a="close">✕</button></div><form id="edit">${content}<div class="row">${btn('close','Cancel')}${submit?`<button class="green">${label}</button>`:''}</div><p id="err" role="alert"></p></form>`
+ const form=$('edit')
+ for(const input of form.querySelectorAll('input[type=number]')){
+  if(['limit','fee','balance'].includes(input.name)||input.name==='amount'&&form.elements.fee)decimalInput(input)
+ }
  $('modal').querySelector('h2').id='heading66'
  $('modal').setAttribute('aria-labelledby','heading66')
  $('modal').querySelector('[data-a="close"]')?.setAttribute('aria-label',L('বন্ধ করুন','Close'))
@@ -771,6 +785,7 @@ function search63(saved){
   if(owner!==uid||sessionStorage.hideMoney==='yes')return
   const labels=new Map(cats.map(c=>[c.id,c.name+' '+label72(c)]))
   const q=norm(field.value).trim()
+  if(rollingDays(q)?.days===0){out.textContent=L('দিনের সংখ্যা স্পষ্ট করে লিখুন।','Enter a valid day count.');return}
   if(/নগদ/.test(q)&&!/নগদ\s+টাকা|নগদে|নগদের|nagad/.test(q)){
    out.textContent=L('নগদ টাকা (Cash) নাকি Nagad? পুরো নাম লিখুন।','Cash or Nagad? Enter the full name.')
    return
@@ -1708,8 +1723,9 @@ function searchTools76(){
  empty.hidden=true;empty.setAttribute('role','status')
  empty.textContent=L('কিছু পাওয়া যায়নি','No matching tools')
  hub.prepend(search,empty)
- empty.insertAdjacentHTML('afterend','<div class="auditTools" hidden>'+btn('kit',L('ওয়ালেট → টাকা সরান','Wallets → Transfer'),'transfer')+btn('kit',L('ওয়ালেট → ধার','Wallets → Loans'),'debt')+btn('calendar',L('লেনদেন → ক্যালেন্ডার','History → Calendar'))+'</div>')
+ empty.insertAdjacentHTML('afterend','<div class="auditTools" hidden>'+btn('kit',L('ওয়ালেট → টাকা সরান','Wallets → Transfer'),'transfer')+btn('kit',L('ওয়ালেট → ধার','Wallets → Loans'),'debt')+btn('calendar',L('লেনদেন → ক্যালেন্ডার','History → Calendar'))+btn('showBalance',L('হোম → মোট ব্যালেন্স','Home → Balance'))+'</div>')
  const names=new Map(menu68().map(([key,bn,en])=>[key,bn+' '+en]))
+ names.set('showBalance','balance ব্যালেন্স ব্যালান্স')
  names.set('garden61','money garden সঞ্চয়ের বাগান')
  names.set('monthlyStory','monthly story মাসের গল্প')
  search.oninput=()=>{
@@ -2277,9 +2293,12 @@ function ask(s,ai){
  const original=s
  if(ai&&ai.period!=='unknown')s+=' '+ai.period
  let list=byMonth(month),period='This month'
- if(/গত\s*[7৭]\s*দিন|last 7 days/.test(s)){
-  list=tx.filter(t=>t.date>=day(-6)&&t.date<=today)
-  period=day(-6)+' – '+today
+ const rolling=rollingDays(original)
+ if(rolling){
+  if(!rolling.days)return L('দিনের সংখ্যা স্পষ্ট করে লিখুন।','Enter a valid day count.')
+  const start=day(1-rolling.days)
+  list=tx.filter(t=>t.date>=start&&t.date<=today)
+  period=start+' – '+today
  }
  else if(/last week|গত সপ্তাহ|goto week/.test(s)){list=tx.filter(t=>t.date>=day(-now.getDay()-7)&&t.date<week);period='Last week'}
  else if(/today|আজ|ajke/.test(s)){list=range(0);period='Today'}
@@ -2287,7 +2306,7 @@ function ask(s,ai){
  else if(/week|সপ্তাহ/.test(s)){list=range(1);period='This week'}
  else if(/last month|গত মাস/.test(s)){list=byMonth(prev);period='Last month'}
  const income=intent==='income'||/income|আয়|আয়|earned/.test(s),type=income?'income':'expense'
- const c=(ai&&matchCategory(cats,ai.categories[0]))||predict(original.replace(/খাবারে|খাবার/g,'food').replace(/income|আয়|আয়|expense|খরচ|this month|today|last week|গত সপ্তাহে|এই মাসে|গত মাসের/g,''),cats,[])
+ const c=(ai&&matchCategory(cats,ai.categories[0]))||predict((rolling?.rest??original).replace(/খাবারে|খাবার/g,'food').replace(/income|আয়|আয়|expense|খরচ|this month|today|last week|গত সপ্তাহে|এই মাসে|গত মাসের/g,''),cats,[])
  if(c&&!['net','balance','budget'].includes(intent))list=list.filter(t=>t.category_id===c.id)
  if(/নগদ/.test(original)&&!/নগদ\s+টাকা|নগদে|নগদের|nagad/i.test(original))return L('নগদ টাকা (Cash) নাকি Nagad? ওয়ালেটের নাম দিয়ে আবার জিজ্ঞেস করুন।','Cash or Nagad? Include the wallet name.')
  const w=/নগদ\s+টাকা/.test(original)?'Cash':walletNames(plan).find(k=>k===ai?.wallet)||walletNames(plan).find(k=>s.includes(k.toLowerCase())||s.includes(({bKash:'বিকাশ',Cash:'ক্যাশ',Bank:'ব্যাংক',Nagad:'নগদ'})[k]))
@@ -2299,16 +2318,17 @@ function ask(s,ai){
   return 'This month · '+money(Math.abs(amount))+(amount<0?' over budget':' left')
  }
  if(intent==='balance')return (w||'All wallets')+' · '+money(walletBalance(tx,funds(plan),w))
+ const rankedName=([name,,entries])=>label72(category(entries[0].category_id),name)
  const top=ranked(list)[0]
  if(intent==="compare"||/compare|তুলনা|তুলনায়|তুলনায়|difference|more than/.test(s)){
  const amount=m=>sum(byMonth(m).filter(t=>(!c||t.category_id===c.id)&&(!w||wallet(t)===w)),type)
  const diff=amount(month)-amount(prev)
- return (c?.name||type)+' · '+money(amount(month))+' this month vs '+money(amount(prev))+' last month · '+money(Math.abs(diff))+(diff<0?' less':diff?' more':' change')
+ return (c?label72(c):type)+' · '+money(amount(month))+' this month vs '+money(amount(prev))+' last month · '+money(Math.abs(diff))+(diff<0?' less':diff?' more':' change')
  }
  if(/balance|ব্যালেন্স/.test(s))return (w||'All wallets')+' · '+money(walletBalance(tx,funds(plan),w))
- if(intent==='top'||/top|most|বেশি|highest/.test(s))return period+' · '+(top?top[0]+' · '+money(top[1]):'No spending')
+ if(intent==='top'||/top|most|বেশি|highest/.test(s))return period+' · '+(top?rankedName(top)+' · '+money(top[1]):'No spending')
  if(!c&&!w&&intent==='unknown'&&!/খরচ|spent|spend|income|expense|khoroch|খাবার|আয়|আয়/.test(s))return 'Try “Food this month?” or “আজ কত খরচ করেছি?”'
- return [period,w,c?.name||type,money(sum(list,c?.type||type)),list.filter(t=>t.type===(c?.type||type)).length+' entries'].filter(Boolean).join(' · ')+(!c&&!income?'\n'+ranked(list).slice(0,4).map(([k,n])=>k+' '+money(n)).join(' · '):'')
+ return [period,w,c?label72(c):type,money(sum(list,c?.type||type)),list.filter(t=>t.type===(c?.type||type)).length+' entries'].filter(Boolean).join(' · ')+(!c&&!income?'\n'+ranked(list).slice(0,4).map(entry=>rankedName(entry)+' '+money(entry[1])).join(' · '):'')
 }
 import {assistant,classify,matchCategory} from './gemini.js'
 const health={errors:0,failedActions:0,modelFallbacks:0,offlineEvents:0}
@@ -2380,8 +2400,12 @@ async function submit(s,source='text'){
  }
  refreshClock()
  if(ask62(text))return
- if(/গত\s*7\s*দিন|last 7 days/.test(text)&&/কত|খরচ|spent|spending|expense|\?/.test(text)){
-  if(sessionStorage.hideMoney!=='yes')$('answer').innerHTML=esc(ask(text))+btn('dismiss','✕')
+ const rolling=rollingDays(text)
+ if(rolling){
+  if(sessionStorage.hideMoney==='yes')return toast(L('আগে অঙ্ক দেখান','Reveal balances first'))
+  const unclear=!rolling.days||/\d|আজ|গতকাল|এই মাস|গত মাস|today|yesterday/.test(spokenNumbers(rolling.rest))
+  const answer=unclear?L('সময় বা অঙ্ক স্পষ্ট নয়। খরচ যোগ করতে তারিখ ও টাকা আলাদা করে লিখুন। হিসাব জানতে লিখুন “গত ৭ দিনে কত খরচ করেছি?” কিছু সেভ হয়নি।','Check the period or amount. Use a specific date to add an entry, or ask “Last 7 days spending?” Nothing saved.'):ask(text)
+  $('answer').innerHTML=esc(answer)+btn('dismiss','✕')
   return
  }
  if(/(?:^|\s)পরশু(?:\s|$)/.test(text)&&!text.includes('গত পরশু')&&!text.includes('আগামী পরশু')){
@@ -2680,6 +2704,13 @@ case 'demo68':demo68(v);break
  case 'run68':run68();break
  case 'new68':new68();break
  case 'claim68':claim68(Number(v));break
+ case 'showBalance':{
+  $('modal').close()
+  $('nav').querySelector('[data-v=Overview]').click()
+  const card=$('start').querySelector('.sky60')
+  if(card){card.tabIndex=-1;card.focus();card.scrollIntoView?.({block:'center'})}
+  break
+ }
  case 'hub66':hub66();searchTools76();break
  case 'mode76':if(['simple','fun'].includes(v)){window.HishabPhone?.setDisplayChoice?.('mode:'+uid,v);localStorage[pref65('mode76')]=v;render();$('start').querySelector('.switch76 [aria-pressed=true]')?.focus({preventScroll:true})}break
  case 'memory66':memory66();break
@@ -3074,11 +3105,7 @@ case 'budget':{const previous={...user},original=cats.slice();modal(L('প্র
  if(remote)remote.categories=cats
  render()
  });
- for(const input of $('edit').querySelectorAll('input[type=number]')){
-  input.type='text';input.inputMode='decimal'
-  input.pattern='[0-9]+([.][0-9]{1,2})?'
-  input.addEventListener('input',()=>{input.value=input.value.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d))})
- }
+ for(const input of $('edit').querySelectorAll('input[type=number]'))decimalInput(input)
  if(a==='suggest')$('edit').elements.cap.value=stats().suggested
  if(a==='student'){
   const form=$('edit'),cap=form.elements.cap

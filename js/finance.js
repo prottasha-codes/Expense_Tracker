@@ -26,8 +26,8 @@ export function validateTools(data){
 }
 export function currentFee(move,rows){
  if(!move.feeId)return move.fee
- const cost=rows.find(t=>t.id===move.feeId&&!t.deleted&&t.type==='expense')
- return cost?Math.round(cost.amount*100):0
+ const cost=rows instanceof Map?rows.get(move.feeId):rows.find(t=>t.id===move.feeId)
+ return cost&&!cost.deleted&&cost.type==='expense'?Math.round(cost.amount*100):0
 }
 export function funds(plan){
  const known=walletNames(plan)
